@@ -45,7 +45,6 @@ td:nth-child(n+2):nth-child(-n+7), th:nth-child(n+2):nth-child(-n+7) { text-alig
 
   {% if latest %}
   <div class="kpi-grid">
-    <div class="kpi"><div class="label">As Of</div><div class="val">{{ as_of }}</div></div>
     <div class="kpi"><div class="label">Margin Debt</div><div class="val">${{ "{:,.1f}".format(latest.debit / 1000) }}bn{% if record %}<span class="tag">RECORD</span>{% endif %}</div></div>
     <div class="kpi"><div class="label">Debit YoY</div><div class="val {{ 'up' if latest.debit_yoy is not none and latest.debit_yoy >= 0 else 'down' }}">{% if latest.debit_yoy is not none %}{{ "{:+.1%}".format(latest.debit_yoy) }}{% else %}n/a{% endif %}</div></div>
     <div class="kpi"><div class="label">S&amp;P 500 YoY</div><div class="val {{ 'up' if latest.spx_yoy is not none and latest.spx_yoy >= 0 else 'down' }}">{% if latest.spx_yoy is not none %}{{ "{:+.1%}".format(latest.spx_yoy) }}{% else %}n/a{% endif %}</div></div>
@@ -116,40 +115,23 @@ if (tsEl) {
   tsEl.textContent = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0')+sign+oh+':'+om;
 }
 if (ROWS.length && typeof Chart !== 'undefined') {
-  const labels = ROWS.map(r => r.month);
-  const grid = { color: 'rgba(255,255,255,0.08)' };
-  const ticks = { color: '#9ca3af', maxTicksLimit: 12 };
-  new Chart(document.getElementById('debt-chart'), {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [
-        { label: 'Margin Debt ($bn)', data: ROWS.map(r => r.debit / 1000), borderColor: '#f59e0b', yAxisID: 'y', pointRadius: 0, borderWidth: 1.5 },
-        { label: 'S&P 500', data: ROWS.map(r => r.spx), borderColor: '#38bdf8', yAxisID: 'y1', pointRadius: 0, borderWidth: 1.5 }
-      ]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { labels: { color: '#d1d5db' } } },
-      scales: { x: { ticks, grid }, y: { position: 'left', ticks, grid }, y1: { position: 'right', ticks, grid: { drawOnChartArea: false } } }
-    }
+  const grid = { color: 'rgba(255,255,255,0.08)' }, ticks = { color: '#9ca3af', maxTicksLimit: 12 };
+  const line = (label, data, borderColor, extra) => ({ label, data, borderColor, pointRadius: 0, borderWidth: 1.5, ...extra });
+  const pct = k => ROWS.map(r => r[k] === null ? null : r[k] * 100);
+  const chart = (id, datasets, scales) => new Chart(document.getElementById(id), {
+    type: 'line', data: { labels: ROWS.map(r => r.month), datasets },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#d1d5db' } } }, scales: { x: { ticks, grid }, ...scales } },
   });
-  new Chart(document.getElementById('yoy-chart'), {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [
-        { label: 'Debit YoY (%)', data: ROWS.map(r => r.debit_yoy === null ? null : r.debit_yoy * 100), borderColor: '#f59e0b', pointRadius: 0, borderWidth: 1.5 },
-        { label: 'S&P 500 YoY (%)', data: ROWS.map(r => r.spx_yoy === null ? null : r.spx_yoy * 100), borderColor: '#38bdf8', pointRadius: 0, borderWidth: 1.5 },
-        { label: `+${HOT}% Hot`, data: ROWS.map(() => HOT), borderColor: 'rgba(239,68,68,0.6)', borderDash: [5, 5], pointRadius: 0, borderWidth: 1 }
-      ]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { labels: { color: '#d1d5db' } } },
-      scales: { x: { ticks, grid }, y: { ticks, grid } }
-    }
-  });
+  chart('debt-chart', [
+    line('Margin Debt ($bn)', ROWS.map(r => r.debit / 1000), '#f59e0b', { yAxisID: 'y' }),
+    line('S&P 500', ROWS.map(r => r.spx), '#38bdf8', { yAxisID: 'y1' }),
+  ], { y: { position: 'left', ticks, grid }, y1: { position: 'right', ticks, grid: { drawOnChartArea: false } } });
+  chart('yoy-chart', [
+    line('Debit YoY (%)', pct('debit_yoy'), '#f59e0b'),
+    line('S&P 500 YoY (%)', pct('spx_yoy'), '#38bdf8'),
+    line(`+${HOT}% Hot`, ROWS.map(() => HOT), 'rgba(239,68,68,0.6)', { borderDash: [5, 5], borderWidth: 1 }),
+  ], { y: { ticks, grid } });
 }
 </script>
 </body>
