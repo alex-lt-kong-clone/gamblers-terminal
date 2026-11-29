@@ -59,7 +59,7 @@ def fetch_spx() -> dict[str, float]:
 
 
 def fetch_baa() -> dict[str, float]:
-    resp = requests.get(config.FRED_BAA_URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=_HTTP_TIMEOUT)
+    resp = requests.get(config.FRED_BAA_URL, timeout=_HTTP_TIMEOUT)
     resp.raise_for_status()
     rows = csv.reader(io.StringIO(resp.text))
     if next(rows, None) != ["observation_date", "BAA10YM"]:
