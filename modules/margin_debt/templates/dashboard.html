@@ -132,27 +132,73 @@ if (ROWS.length) {
   const pct = (sub, k) => sub.map(r => r[k] === null ? null : r[k] * 100);
   const fmtNum = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const fmtPct = v => v === null ? 'n/a' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-  let debtChart = null, yoyChart = null;
+  let debtChart = null, yoyChart = null, hoverIdx = null;
+  function syncHover(src, idx) {
+    if (idx === hoverIdx) return;
+    hoverIdx = idx;
+    for (const c of [debtChart, yoyChart]) {
+      if (!c || c === src) continue;
+      if (idx === null) {
+        c.setActiveElements([]);
+        c.tooltip.setActiveElements([], { x: 0, y: 0 });
+      } else {
+        const active = c.data.datasets.map((_, di) => ({ datasetIndex: di, index: idx })).filter(el => c.isDatasetVisible(el.datasetIndex));
+        c.setActiveElements(active);
+        c.tooltip.setActiveElements(active, { x: c.scales.x.getPixelForValue(idx), y: (c.chartArea.top + c.chartArea.bottom) / 2 });
+      }
+      c.update('none');
+    }
+  }
   if (typeof Chart !== 'undefined') {
     const grid = { color: 'rgba(255,255,255,0.08)' }, ticks = { color: '#9ca3af', maxTicksLimit: 12 };
+    const pinY = a => { a.width = 60; };
+    const guides = {
+      id: 'guides',
+      beforeDatasetsDraw(c) {
+        if (c !== yoyChart) return;
+        const { ctx, chartArea: a, scales: { y } } = c, y0 = y.getPixelForValue(0);
+        if (y0 < a.top || y0 > a.bottom) return;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(215,221,228,0.45)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(a.left, y0); ctx.lineTo(a.right, y0); ctx.stroke();
+        ctx.restore();
+      },
+      afterDatasetsDraw(c) {
+        if (hoverIdx === null || hoverIdx >= c.data.labels.length) return;
+        const { ctx, chartArea: a, scales: { x } } = c, px = x.getPixelForValue(hoverIdx);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,158,27,0.6)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke();
+        ctx.restore();
+      },
+    };
     const line = (label, borderColor, extra) => ({ label, data: [], borderColor, pointRadius: 0, borderWidth: 1.5, ...extra });
-    const chart = (id, datasets, scales) => new Chart($(id), {
-      type: 'line', data: { labels: [], datasets },
-      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-        plugins: { legend: { labels: { color: '#d1d5db' } } }, scales: { x: { ticks, grid }, ...scales } },
-    });
+    const chart = (id, datasets, scales) => {
+      const el = $(id);
+      el.addEventListener('mouseleave', () => syncHover(null, null));
+      return new Chart(el, {
+        type: 'line', data: { labels: [], datasets }, plugins: [guides],
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          onHover: (_e, els, c) => syncHover(c, els.length ? els[0].index : null),
+          plugins: { legend: { labels: { color: '#d1d5db' } } }, scales: { x: { ticks, grid }, ...scales },
+        },
+      });
+    };
     debtChart = chart('debt-chart', [
       line('Margin Debt ($bn)', '#f59e0b', { yAxisID: 'y' }),
       line('S&P 500', '#38bdf8', { yAxisID: 'y1' }),
-    ], { y: { position: 'left', ticks, grid }, y1: { position: 'right', ticks, grid: { drawOnChartArea: false } } });
+    ], { y: { position: 'left', ticks, grid, afterFit: pinY }, y1: { position: 'right', ticks, grid: { drawOnChartArea: false }, afterFit: pinY } });
     yoyChart = chart('yoy-chart', [
       line('Debit YoY (%)', '#f59e0b'),
       line('S&P 500 YoY (%)', '#38bdf8'),
       line(`+${HOT}% Hot`, 'rgba(239,68,68,0.6)', { borderDash: [5, 5], borderWidth: 1 }),
-    ], { y: { ticks, grid } });
+    ], { y: { ticks, grid, afterFit: pinY }, y1: { display: true, position: 'right', grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: pinY } });
+    document.addEventListener('touchstart', e => { if (!debtChart.canvas.contains(e.target) && !yoyChart.canvas.contains(e.target)) syncHover(null, null); }, { passive: true });
   }
   const setData = (c, labels, series) => { c.data.labels = labels; series.forEach((d, i) => { c.data.datasets[i].data = d; }); c.update('none'); };
   function applyRange(lo, hi) {
+    syncHover(null, null);
     startEl.value = lo; endEl.value = hi;
     const span = maxIdx || 1, sub = ROWS.slice(lo, hi + 1);
     fillEl.style.left = `${(lo / span) * 100}%`;
