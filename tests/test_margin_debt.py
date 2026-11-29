@@ -100,17 +100,34 @@ def test_derive_hot_base_effect_and_rollover() -> None:
     assert out[27]["rollover"] is False and out[27]["regime"] == "Expanding"
 
 
-def test_summary_rollover_at_window() -> None:
-    months = _months(25)
-    debits = [100.0] * 12 + [150.0] + [200.0] + [160.0] * 11
-    out = core.derive([(m, d, 50.0) for m, d in zip(months, debits, strict=True)], {})
-    s = core.summary(out)
-    assert s["as_of"] == months[-1]
-    assert s["record"] is False
-    assert s["rollover_at"] == pytest.approx(0.90 * 160.0)
+def _derive(debits: list[float]) -> list[core.Month]:
+    return core.derive([(m, d, 50.0) for m, d in zip(_months(len(debits)), debits, strict=True)], {})
 
-    out_cold = core.derive([(m, 100.0, 50.0) for m in _months(14)], {})
-    assert core.summary(out_cold)["rollover_at"] is None
+
+@pytest.mark.parametrize(
+    "debits, rollover",
+    [
+        pytest.param([100.0] * 12 + [150.0] + [140.0] * 11 + [120.0], True, id="hot-12-back"),
+        pytest.param([100.0] * 12 + [150.0] + [140.0] * 12 + [120.0], False, id="hot-13-back"),
+        pytest.param([100.0] * 12 + [150.0] + [130.0] * 10 + [134.0], True, id="high-11-back"),
+        pytest.param([100.0] * 12 + [150.0] + [130.0] * 11 + [134.0], False, id="high-12-back"),
+    ],
+)
+def test_derive_rollover_window_edges(debits: list[float], rollover: bool) -> None:
+    assert _derive(debits)[-1]["rollover"] is rollover
+
+
+@pytest.mark.parametrize("k, rollover_at", [(10, 135.0), (11, 117.0), (12, None)])
+def test_summary_rollover_at_window_edges(k: int, rollover_at: float | None) -> None:
+    assert core.summary(_derive([100.0] * 12 + [150.0] + [130.0] * k))["rollover_at"] == rollover_at
+
+
+def test_summary_record_and_contracting() -> None:
+    rows = _derive([100.0] * 12 + [110.0, 90.0])
+    assert core.summary(rows[:-1])["record"] is True
+    s = core.summary(rows)
+    assert s["record"] is False and s["as_of"] == rows[-1]["month"]
+    assert rows[-1]["regime"] == "Contracting"
 
 
 @pytest.fixture
