@@ -72,6 +72,7 @@ td:nth-child(n+2):nth-child(-n+7), th:nth-child(n+2):nth-child(-n+7) { text-alig
         <span id="range-label"></span>
         <div class="range-btns">
           <button type="button" id="range-10y">10Y</button>
+          <button type="button" id="range-20y">20Y</button>
           <button type="button" id="range-all">All</button>
         </div>
       </div>
@@ -227,6 +228,7 @@ if (ROWS.length) {
   endEl.oninput = () => { endEl.style.zIndex = 2; startEl.style.zIndex = 1; applyRange(+startEl.value, Math.max(+endEl.value, +startEl.value + gap)); };
   const defaultStart = Math.max(0, ROWS.length - 120);
   $('range-10y').onclick = () => applyRange(defaultStart, maxIdx);
+  $('range-20y').onclick = () => applyRange(Math.max(0, ROWS.length - 240), maxIdx);
   $('range-all').onclick = () => applyRange(0, maxIdx);
   applyRange(defaultStart, maxIdx);
 }
