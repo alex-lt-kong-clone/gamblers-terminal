@@ -176,7 +176,7 @@ def test_dashboard_and_api_data(
     monkeypatch.setattr(config, "HOT_YOY", 0.5)
     empty = c.get("/margin-debt/")
     assert empty.status_code == 200 and "No data yet. Click Refresh." in empty.text
-    assert "const HOT = 50.0;" in empty.text
+    assert "const HOT = 50.0;" in empty.text and 'id="range-start"' not in empty.text
 
     payload = _xlsx(_valid_rows())
     monkeypatch.setattr(core, "fetch_finra", lambda: payload)
@@ -186,6 +186,7 @@ def test_dashboard_and_api_data(
 
     page = c.get("/margin-debt/")
     assert page.status_code == 200 and _months(core.MIN_ROWS)[-1] in page.text
+    assert 'id="range-start"' in page.text and 'id="range-end"' in page.text and 'id="rows-body"' in page.text
 
     api = c.get("/margin-debt/api/data")
     assert api.status_code == 200
