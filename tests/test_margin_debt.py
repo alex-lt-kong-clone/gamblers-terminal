@@ -43,23 +43,22 @@ def test_parse_finra_sorts_and_sums_credits() -> None:
 
 
 @pytest.mark.parametrize(
-    "payload",
+    "payload, error",
     [
-        _xlsx(_valid_rows(), header=("Wrong", "B", "C", "D")),
-        _xlsx(_valid_rows(10)),
-        b"<html>not an xlsx</html>",
-        _xlsx([("2000-13", 100.0, 40.0, 10.0), *_valid_rows()[1:]]),
-        _xlsx([*_valid_rows()[:-1], ("２０２４-12", 100.0, 40.0, 10.0)]),
-        _xlsx([("2000-01", None, 40.0, 10.0), *_valid_rows()[1:]]),
-        _xlsx([("2000-01", 100.0, "nan", 10.0), *_valid_rows()[1:]]),
-        _xlsx([("2000-01", True, 40.0, 10.0), *_valid_rows()[1:]]),
-        _xlsx([*_valid_rows()[:10], *_valid_rows()[11:]]),
-        _xlsx([_valid_rows()[0], _valid_rows()[0], *_valid_rows()[1:]]),
+        pytest.param(_xlsx(_valid_rows(), header=("Wrong", "B", "C", "D")), "header", id="bad-header"),
+        pytest.param(_xlsx(_valid_rows(10)), "at least", id="too-few-rows"),
+        pytest.param(b"<html>not an xlsx</html>", "not a zip", id="html-bytes"),
+        pytest.param(_xlsx([("2000-13", 100.0, 40.0, 10.0), *_valid_rows()[1:]]), "bad FINRA row", id="bad-month"),
+        pytest.param(_xlsx([*_valid_rows()[:-1], ("２０２４-12", 1.0, 1.0, 1.0)]), "bad FINRA row", id="non-ascii-month"),
+        pytest.param(_xlsx([("2000-01", None, 40.0, 10.0), *_valid_rows()[1:]]), "bad FINRA row", id="empty-debit"),
+        pytest.param(_xlsx([("2000-01", 100.0, "nan", 10.0), *_valid_rows()[1:]]), "bad FINRA row", id="nan-text"),
+        pytest.param(_xlsx([("2000-01", True, 40.0, 10.0), *_valid_rows()[1:]]), "bad FINRA row", id="bool"),
+        pytest.param(_xlsx([*_valid_rows(core.MIN_ROWS + 1)[:10], *_valid_rows(core.MIN_ROWS + 1)[11:]]), "contiguous", id="gap"),
+        pytest.param(_xlsx([_valid_rows()[0], *_valid_rows()]), "contiguous", id="duplicate"),
     ],
-    ids=["bad-header", "too-few-rows", "html-bytes", "bad-month", "non-ascii-month", "empty-debit", "nan-text", "bool", "gap", "duplicate"],
 )
-def test_parse_finra_rejects_invalid_inputs(payload: bytes) -> None:
-    with pytest.raises((ValueError, zipfile.BadZipFile)):
+def test_parse_finra_rejects_invalid_inputs(payload: bytes, error: str) -> None:
+    with pytest.raises((ValueError, zipfile.BadZipFile), match=error):
         core.parse_finra(payload)
 
 
