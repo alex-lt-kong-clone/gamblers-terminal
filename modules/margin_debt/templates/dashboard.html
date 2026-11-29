@@ -100,6 +100,7 @@ td:nth-child(n+2):nth-child(-n+7), th:nth-child(n+2):nth-child(-n+7) { text-alig
 <script>
 const API_BASE = "{{ api_base }}";
 const ROWS = {{ rows|tojson }};
+const HOT = {{ hot_yoy * 100 }};
 async function refresh() {
   const btn = document.getElementById('refresh-btn');
   btn.disabled = true; btn.textContent = 'Refreshing…';
@@ -140,7 +141,7 @@ if (ROWS.length && typeof Chart !== 'undefined') {
       datasets: [
         { label: 'Debit YoY (%)', data: ROWS.map(r => r.debit_yoy === null ? null : r.debit_yoy * 100), borderColor: '#f59e0b', pointRadius: 0, borderWidth: 1.5 },
         { label: 'S&P 500 YoY (%)', data: ROWS.map(r => r.spx_yoy === null ? null : r.spx_yoy * 100), borderColor: '#38bdf8', pointRadius: 0, borderWidth: 1.5 },
-        { label: '+40% Hot', data: ROWS.map(() => 40), borderColor: 'rgba(239,68,68,0.6)', borderDash: [5, 5], pointRadius: 0, borderWidth: 1 }
+        { label: `+${HOT}% Hot`, data: ROWS.map(() => HOT), borderColor: 'rgba(239,68,68,0.6)', borderDash: [5, 5], pointRadius: 0, borderWidth: 1 }
       ]
     },
     options: {

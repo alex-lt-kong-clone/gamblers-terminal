@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from . import cache
+from . import cache, config
 
 SLUG = "margin-debt"
 _HERE = Path(__file__).resolve().parent
@@ -18,7 +18,7 @@ templates = Jinja2Templates(directory=str(_HERE / "templates"))
 @router.get("/", include_in_schema=False)
 def dashboard(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
-        request, "dashboard.html", {"api_base": f"/{SLUG}/api", **cache.get()}
+        request, "dashboard.html", {"api_base": f"/{SLUG}/api", "hot_yoy": config.HOT_YOY, **cache.get()}
     )
 
 

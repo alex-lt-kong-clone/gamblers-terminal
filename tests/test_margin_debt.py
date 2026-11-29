@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from modules.margin_debt import cache, core
+from modules.margin_debt import cache, config, core
 
 
 def _months(n: int, start_year: int = 2000) -> list[str]:
@@ -161,8 +161,10 @@ def test_dashboard_and_api_data(
     restore_state: None,
 ) -> None:
     c = TestClient(make_app())
+    monkeypatch.setattr(config, "HOT_YOY", 0.5)
     empty = c.get("/margin-debt/")
     assert empty.status_code == 200 and "No data yet. Click Refresh." in empty.text
+    assert "const HOT = 50.0;" in empty.text
 
     payload = _xlsx(_valid_rows())
     monkeypatch.setattr(core, "fetch_finra", lambda: payload)
