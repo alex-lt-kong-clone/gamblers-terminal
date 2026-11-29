@@ -12,7 +12,7 @@ import yfinance as yf
 from . import config
 
 _HTTP_TIMEOUT = 15
-_MONTH_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
+_MONTH_RE = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")
 MIN_ROWS = 300
 HEADER = (
     "Year-Month",
