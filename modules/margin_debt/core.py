@@ -21,8 +21,8 @@ HEADER = (
 )
 Month = TypedDict("Month", {
     "month": str, "debit": float, "credit": float, "net_credit": float, "debit_yoy": float | None, "spx": float | None,
-    "spx_yoy": float | None, "debit_per_spx": float | None, "baa_spread": float | None, "hot": bool, "rollover": bool,
-    "regime": str | None,
+    "spx_yoy": float | None, "yoy_gap": float | None, "debit_per_spx": float | None, "baa_spread": float | None,
+    "hot": bool, "rollover": bool, "regime": str | None,
 })
 
 
@@ -89,6 +89,7 @@ def derive(
         record, px = max(record, debit), spx.get(month)
         ago = out[-12] if len(out) >= 12 else None
         ago_px, yoy = (ago["spx"], debit / ago["debit"] - 1) if ago else (None, None)
+        spx_yoy = px / ago_px - 1 if px is not None and ago_px is not None else None
         if px is not None and base is None:
             base = debit / px
         hot = yoy is not None and yoy >= config.HOT_YOY and debit >= config.HOT_NEAR_RECORD * record
@@ -96,7 +97,7 @@ def derive(
         rollover = debit <= (1 - config.ROLLOVER_DROP) * high and any(r["hot"] for r in out[-12:])
         out.append(Month(
             month=month, debit=debit, credit=credit, net_credit=credit - debit, debit_yoy=yoy, spx=px,
-            spx_yoy=px / ago_px - 1 if px is not None and ago_px is not None else None,
+            spx_yoy=spx_yoy, yoy_gap=yoy - spx_yoy if yoy is not None and spx_yoy is not None else None,
             debit_per_spx=100 * debit / px / base if px is not None and base is not None else None,
             baa_spread=baa_map.get(month), hot=hot, rollover=rollover,
             regime="Rollover" if rollover else "Hot" if hot else None if yoy is None else "Expanding" if yoy >= 0 else "Contracting",

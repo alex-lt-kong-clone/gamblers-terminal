@@ -102,9 +102,10 @@ def test_derive_metrics_and_missing_spx() -> None:
     assert out[1]["debit_per_spx"] == pytest.approx(100.0)
     assert out[12]["net_credit"] == pytest.approx(-60.0)
     assert out[12]["debit_yoy"] == pytest.approx(0.20)
-    assert out[12]["spx_yoy"] is None
+    assert out[12]["spx_yoy"] is None and out[12]["yoy_gap"] is None
     assert out[12]["regime"] == "Expanding"
     assert out[13]["spx_yoy"] == pytest.approx(0.25)
+    assert out[13]["yoy_gap"] == pytest.approx(0.20 - 0.25)
     assert out[13]["debit_per_spx"] == pytest.approx(100.0 * (120.0 / 250.0) / (100.0 / 200.0))
     assert out[13]["baa_spread"] == pytest.approx(1.46)
 
