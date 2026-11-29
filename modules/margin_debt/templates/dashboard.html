@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Margin Debt</title>
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="/static/terminal.css">
+<script src="/static/chart.umd.js"></script>
+<style>
+.term { max-width: 1040px; }
+.header-actions { display: flex; align-items: center; gap: 12px; }
+.ts { color: var(--muted); font-size: 12px; margin: 10px 2px; font-variant-numeric: tabular-nums; }
+.notes { color: var(--muted); font-size: 11px; margin: 12px 2px 0; line-height: 1.6; }
+.warn { color: var(--yellow); }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+.kpi { background: var(--panel); border: 1px solid var(--border); padding: 10px 12px; }
+.kpi .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.kpi .val { font-size: 1.15rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; font-size: 10px; padding: 1px 5px; margin-left: 6px; border: 1px solid var(--amber); color: var(--amber); vertical-align: middle; }
+.charts { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 14px 0; }
+.chart-box { background: var(--panel); border: 1px solid var(--border); padding: 12px; height: 280px; }
+td:nth-child(n+2):nth-child(-n+7), th:nth-child(n+2):nth-child(-n+7) { text-align: right; }
+.pos { color: var(--green); }
+.neg { color: var(--red); }
+.hot { color: var(--amber); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="term">
+  <header class="term-header">
+    <div class="brand">🏦 MARGIN DEBT</div>
+    <div class="header-actions">
+      <button id="refresh-btn" onclick="refresh()">Refresh</button>
+      <a class="nav-link" href="/">← Terminal</a>
+    </div>
+  </header>
+
+  <div class="term-subbar">FINRA Customer Margin Balances vs. S&amp;P 500</div>
+
+  <p class="ts">
+  {% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% else %}No data yet. Click Refresh.{% endif %}
+  </p>
+  {% if stale or last_error %}
+  <p class="notes warn">&#9888; Data may be stale{% if last_error %} &mdash; {{ last_error }}{% endif %}.</p>
+  {% endif %}
+
+  {% if latest %}
+  <div class="kpi-grid">
+    <div class="kpi"><div class="label">As Of</div><div class="val">{{ as_of }}</div></div>
+    <div class="kpi"><div class="label">Margin Debt</div><div class="val">${{ "{:,.1f}".format(latest.debit / 1000) }}bn{% if record %}<span class="tag">RECORD</span>{% endif %}</div></div>
+    <div class="kpi"><div class="label">Debit YoY</div><div class="val {{ 'pos' if latest.debit_yoy is not none and latest.debit_yoy >= 0 else 'neg' }}">{% if latest.debit_yoy is not none %}{{ "{:+.1%}".format(latest.debit_yoy) }}{% else %}n/a{% endif %}</div></div>
+    <div class="kpi"><div class="label">S&amp;P 500 YoY</div><div class="val {{ 'pos' if latest.spx_yoy is not none and latest.spx_yoy >= 0 else 'neg' }}">{% if latest.spx_yoy is not none %}{{ "{:+.1%}".format(latest.spx_yoy) }}{% else %}n/a{% endif %}</div></div>
+    <div class="kpi"><div class="label">Net Credit</div><div class="val {{ 'pos' if latest.net_credit >= 0 else 'neg' }}">${{ "{:+,.1f}".format(latest.net_credit / 1000) }}bn</div></div>
+    <div class="kpi"><div class="label">Debit / SPX (idx)</div><div class="val">{% if latest.debit_per_spx is not none %}{{ "{:.1f}".format(latest.debit_per_spx) }}{% else %}n/a{% endif %}</div></div>
+    <div class="kpi"><div class="label">Regime</div><div class="val {{ 'neg' if latest.regime == 'Rollover' else ('hot' if latest.regime == 'Hot' else '') }}">{{ latest.regime or 'n/a' }}</div></div>
+    {% if rollover_at is not none %}
+    <div class="kpi"><div class="label">Rollover Armed</div><div class="val hot">&le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn</div></div>
+    {% endif %}
+  </div>
+
+  <div class="charts">
+    <div class="chart-box"><canvas id="debt-chart"></canvas></div>
+    <div class="chart-box"><canvas id="yoy-chart"></canvas></div>
+  </div>
+
+  <table>
+  <thead>
+    <tr><th>Month</th><th>Debit ($bn)</th><th>Debit YoY</th><th>S&amp;P 500</th><th>S&amp;P YoY</th><th>Net Credit ($bn)</th><th>Debit/SPX</th><th>Regime</th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows[-24:]|reverse %}
+  <tr>
+    <td><code>{{ r.month }}</code></td>
+    <td>${{ "{:,.1f}".format(r.debit / 1000) }}</td>
+    <td>{% if r.debit_yoy is not none %}{{ "{:+.1%}".format(r.debit_yoy) }}{% else %}n/a{% endif %}</td>
+    <td>{% if r.spx is not none %}{{ "{:,.1f}".format(r.spx) }}{% else %}n/a{% endif %}</td>
+    <td>{% if r.spx_yoy is not none %}{{ "{:+.1%}".format(r.spx_yoy) }}{% else %}n/a{% endif %}</td>
+    <td>${{ "{:+,.1f}".format(r.net_credit / 1000) }}</td>
+    <td>{% if r.debit_per_spx is not none %}{{ "{:.1f}".format(r.debit_per_spx) }}{% else %}n/a{% endif %}</td>
+    <td>{{ r.regime or 'n/a' }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  </table>
+  {% endif %}
+
+  <p class="notes">
+    Source: <a href="https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics" target="_blank" rel="noopener">FINRA Margin Statistics</a> (monthly, published in the third week of the next month; not a timing tool) and S&amp;P 500 monthly closes via Yahoo Finance.
+    Series notes: before 2010-02, cash accounts held all free credits; some firms changed calculation methods after the April 2021 FINRA FAQ.
+    Debit balances are reported gross and include short market value and non-purpose loans, excluding commodities, security-based swap, and DVP/RVP accounts.
+    FINRA replaced day-trading margin requirements (including the $25,000 PDT minimum) with intraday margin standards effective 2026-06-04.
+  </p>
+</div>
+
+<footer class="term-status">
+  <span class="k">FN</span> <span class="muted">MARGIN-DEBT</span>
+  <span class="spacer"></span>
+  <span class="muted">GAMBLER'S TERMINAL</span>
+</footer>
+
+<script>
+const API_BASE = "{{ api_base }}";
+const ROWS = {{ rows|tojson }};
+async function refresh() {
+  const btn = document.getElementById('refresh-btn');
+  btn.disabled = true; btn.textContent = 'Refreshing…';
+  try { await fetch(API_BASE + '/refresh', {method: 'POST'}); location.reload(); }
+  finally { btn.disabled = false; btn.textContent = 'Refresh'; }
+}
+const tsEl = document.getElementById('ts');
+if (tsEl) {
+  const d = new Date(tsEl.dataset.ts);
+  const off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-';
+  const oh = String(Math.floor(Math.abs(off)/60)).padStart(2,'0');
+  const om = String(Math.abs(off)%60).padStart(2,'0');
+  tsEl.textContent = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0')+sign+oh+':'+om;
+}
+if (ROWS.length && typeof Chart !== 'undefined') {
+  const labels = ROWS.map(r => r.month);
+  const grid = { color: 'rgba(255,255,255,0.08)' };
+  const ticks = { color: '#9ca3af', maxTicksLimit: 12 };
+  new Chart(document.getElementById('debt-chart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Margin Debt ($bn)', data: ROWS.map(r => r.debit / 1000), borderColor: '#f59e0b', yAxisID: 'y', pointRadius: 0, borderWidth: 1.5 },
+        { label: 'S&P 500', data: ROWS.map(r => r.spx), borderColor: '#38bdf8', yAxisID: 'y1', pointRadius: 0, borderWidth: 1.5 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#d1d5db' } } },
+      scales: { x: { ticks, grid }, y: { position: 'left', ticks, grid }, y1: { position: 'right', ticks, grid: { drawOnChartArea: false } } }
+    }
+  });
+  new Chart(document.getElementById('yoy-chart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Debit YoY (%)', data: ROWS.map(r => r.debit_yoy === null ? null : r.debit_yoy * 100), borderColor: '#f59e0b', pointRadius: 0, borderWidth: 1.5 },
+        { label: 'S&P 500 YoY (%)', data: ROWS.map(r => r.spx_yoy === null ? null : r.spx_yoy * 100), borderColor: '#38bdf8', pointRadius: 0, borderWidth: 1.5 },
+        { label: '+40% Hot', data: ROWS.map(() => 40), borderColor: 'rgba(239,68,68,0.6)', borderDash: [5, 5], pointRadius: 0, borderWidth: 1 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#d1d5db' } } },
+      scales: { x: { ticks, grid }, y: { ticks, grid } }
+    }
+  });
+}
+</script>
+</body>
+</html>

@@ -1,12 +1,17 @@
 import io
+import json
+import logging
 import zipfile
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 
 import openpyxl
 import pandas as pd
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
-from modules.margin_debt import core
+from modules.margin_debt import cache, core
 
 
 def _months(n: int, start_year: int = 2000) -> list[str]:
@@ -103,3 +108,68 @@ def test_summary_rollover_at_window() -> None:
 
     out_cold = core.derive([(m, 100.0, 50.0) for m in _months(14)], {})
     assert core.summary(out_cold)["rollover_at"] is None
+
+
+@pytest.fixture
+def restore_state() -> Iterator[None]:
+    snap = dict(cache._state)
+    yield
+    cache._state.clear()
+    cache._state.update(snap)
+
+
+def test_cache_refresh_keeps_last_good_on_error(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    restore_state: None,
+) -> None:
+    payload = _xlsx(_valid_rows())
+    monkeypatch.setattr(core, "fetch_finra", lambda: payload)
+    monkeypatch.setattr(core, "fetch_spx", lambda: {"2000-01": 1400.0})
+    good = cache.refresh()
+    assert good["stale"] is False and good["last_error"] is None
+    assert good["as_of"] == _months(core.MIN_ROWS)[-1]
+
+    def fail() -> bytes:
+        raise RuntimeError("finra down")
+
+    monkeypatch.setattr(core, "fetch_finra", fail)
+    with caplog.at_level(logging.WARNING, logger="modules.margin_debt.cache"):
+        bad = cache.refresh()
+    assert bad["stale"] is True
+    assert "finra down" in str(bad["last_error"])
+    assert bad["rows"] == good["rows"]
+    assert "finra down" in caplog.text
+
+
+def test_refresh_409_when_busy(make_app: Callable[..., FastAPI]) -> None:
+    c = TestClient(make_app())
+    cache._refresh_lock.acquire()
+    try:
+        assert c.post("/margin-debt/api/refresh").status_code == 409
+    finally:
+        cache._refresh_lock.release()
+
+
+def test_dashboard_and_api_data(
+    make_app: Callable[..., FastAPI],
+    monkeypatch: pytest.MonkeyPatch,
+    restore_state: None,
+) -> None:
+    c = TestClient(make_app())
+    empty = c.get("/margin-debt/")
+    assert empty.status_code == 200 and "No data yet. Click Refresh." in empty.text
+
+    payload = _xlsx(_valid_rows())
+    monkeypatch.setattr(core, "fetch_finra", lambda: payload)
+    monkeypatch.setattr(core, "fetch_spx", lambda: {"2000-01": 1400.0})
+    r = c.post("/margin-debt/api/refresh")
+    assert r.status_code == 200
+
+    page = c.get("/margin-debt/")
+    assert page.status_code == 200 and _months(core.MIN_ROWS)[-1] in page.text
+
+    api = c.get("/margin-debt/api/data")
+    assert api.status_code == 200
+    body = json.loads(api.text, parse_constant=lambda x: (_ for _ in ()).throw(ValueError(x)))
+    assert len(body["rows"]) == core.MIN_ROWS and body["as_of"] == _months(core.MIN_ROWS)[-1]

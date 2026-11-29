@@ -12,6 +12,7 @@ import core.main as main
 import core.module as mod
 import modules.ai_ratios.cache as ai_cache
 import modules.crypto_tracker.cache as crypto_cache
+import modules.margin_debt.cache as margin_cache
 import modules.pe_monitor.scheduler as pe_sched
 from modules.pe_monitor import storage
 
@@ -30,12 +31,18 @@ def test_lifespan_starts_and_stops_schedulers(make_app: Callable[..., FastAPI], 
     monkeypatch.setattr(pe_sched, "snapshot_all", lambda *a, **k: None)
     monkeypatch.setattr(ai_cache, "refresh", lambda: {})
     monkeypatch.setattr(crypto_cache, "refresh", lambda: {})
+    monkeypatch.setattr(margin_cache, "refresh", lambda: {})
     threads: list[threading.Thread] = []
     monkeypatch.setattr(threading, "Thread", _capture(threads, threading.Thread))
 
     with TestClient(make_app()) as c:
         assert c.get("/").status_code == 200
-    assert {t.name for t in threads} == {"periodic-pe_monitor", "periodic-ai_ratios", "periodic-crypto_tracker"}
+    assert {t.name for t in threads} == {
+        "periodic-pe_monitor",
+        "periodic-ai_ratios",
+        "periodic-margin_debt",
+        "periodic-crypto_tracker",
+    }
     for t in threads:
         t.join(timeout=2)
         assert not t.is_alive()
