@@ -75,13 +75,30 @@ def test_fetch_spx_drops_nan_inf_and_nonpositive(monkeypatch: pytest.MonkeyPatch
     assert core.fetch_spx() == {"2024-01": 5000.0}
 
 
+def test_fetch_baa_parses_and_rejects_bad_header(monkeypatch: pytest.MonkeyPatch) -> None:
+    csv_body = "observation_date,BAA10YM\n2024-01-01,1.72\n2024-02-01,.\n2024-03-01,nan\n"
+    monkeypatch.setattr(
+        "modules.margin_debt.core.requests.get",
+        lambda *_a, **_kw: SimpleNamespace(text=csv_body, raise_for_status=lambda: None),
+    )
+    assert core.fetch_baa() == {"2024-01": 1.72}
+
+    monkeypatch.setattr(
+        "modules.margin_debt.core.requests.get",
+        lambda *_a, **_kw: SimpleNamespace(text="date,WRONG\n2024-01-01,1.0\n", raise_for_status=lambda: None),
+    )
+    with pytest.raises(ValueError, match="header"):
+        core.fetch_baa()
+
+
 def test_derive_metrics_and_missing_spx() -> None:
     months = _months(14)
     finra = [(m, 100.0 if i < 12 else 120.0, 60.0) for i, m in enumerate(months)]
     spx = {months[1]: 200.0, months[13]: 250.0}
-    out = core.derive(finra, spx)
+    baa = {months[13]: 1.46}
+    out = core.derive(finra, spx, baa)
     assert all(r["debit_yoy"] is None and r["regime"] is None for r in out[:12])
-    assert out[0]["spx"] is None and out[0]["debit_per_spx"] is None
+    assert out[0]["spx"] is None and out[0]["debit_per_spx"] is None and out[0]["baa_spread"] is None
     assert out[1]["debit_per_spx"] == pytest.approx(100.0)
     assert out[12]["net_credit"] == pytest.approx(-60.0)
     assert out[12]["debit_yoy"] == pytest.approx(0.20)
@@ -89,6 +106,7 @@ def test_derive_metrics_and_missing_spx() -> None:
     assert out[12]["regime"] == "Expanding"
     assert out[13]["spx_yoy"] == pytest.approx(0.25)
     assert out[13]["debit_per_spx"] == pytest.approx(100.0 * (120.0 / 250.0) / (100.0 / 200.0))
+    assert out[13]["baa_spread"] == pytest.approx(1.46)
 
 
 def test_derive_hot_base_effect_and_rollover() -> None:
@@ -142,6 +160,7 @@ def test_cache_refresh_keeps_last_good_on_error(
     payload = _xlsx(_valid_rows())
     monkeypatch.setattr(core, "fetch_finra", lambda: payload)
     monkeypatch.setattr(core, "fetch_spx", lambda: {"2000-01": 1400.0})
+    monkeypatch.setattr(core, "fetch_baa", lambda: {"2000-01": 1.6})
     good = cache.refresh()
     assert good["stale"] is False and good["last_error"] is None
     assert good["as_of"] == _months(core.MIN_ROWS)[-1]
@@ -181,12 +200,14 @@ def test_dashboard_and_api_data(
     payload = _xlsx(_valid_rows())
     monkeypatch.setattr(core, "fetch_finra", lambda: payload)
     monkeypatch.setattr(core, "fetch_spx", lambda: {"2000-01": 1400.0})
+    monkeypatch.setattr(core, "fetch_baa", lambda: {"2000-01": 1.6})
     r = c.post("/margin-debt/api/refresh")
     assert r.status_code == 200
 
     page = c.get("/margin-debt/")
     assert page.status_code == 200 and _months(core.MIN_ROWS)[-1] in page.text
     assert 'id="range-start"' in page.text and 'id="range-end"' in page.text and 'id="rows-body"' in page.text
+    assert 'id="spread-chart"' in page.text
 
     api = c.get("/margin-debt/api/data")
     assert api.status_code == 200

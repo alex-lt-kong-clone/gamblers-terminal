@@ -30,7 +30,7 @@
 .range-track input[type=range]:focus { border-color: transparent; }
 .range-track input[type=range]::-webkit-slider-thumb { pointer-events: auto; appearance: none; -webkit-appearance: none; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); cursor: ew-resize; }
 .range-track input[type=range]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); border-radius: 0; cursor: ew-resize; }
-td:nth-child(n+2):nth-child(-n+7), th:nth-child(n+2):nth-child(-n+7) { text-align: right; }
+td:nth-child(n+2):nth-child(-n+8), th:nth-child(n+2):nth-child(-n+8) { text-align: right; }
 .hot { color: var(--amber); font-weight: 700; }
 </style>
 </head>
@@ -84,18 +84,19 @@ td:nth-child(n+2):nth-child(-n+7), th:nth-child(n+2):nth-child(-n+7) { text-alig
     </div>
     <div class="chart-box"><canvas id="debt-chart"></canvas></div>
     <div class="chart-box"><canvas id="yoy-chart"></canvas></div>
+    <div class="chart-box"><canvas id="spread-chart"></canvas></div>
   </div>
 
   <table>
   <thead>
-    <tr><th>Month</th><th>Debit ($bn)</th><th>Debit YoY</th><th>S&amp;P 500</th><th>S&amp;P YoY</th><th>Net Credit ($bn)</th><th>Debit/SPX</th><th>Regime</th></tr>
+    <tr><th>Month</th><th>Debit ($bn)</th><th>Debit YoY</th><th>S&amp;P 500</th><th>S&amp;P YoY</th><th>Net Credit ($bn)</th><th>Debit/SPX</th><th>Baa–10Y</th><th>Regime</th></tr>
   </thead>
   <tbody id="rows-body"></tbody>
   </table>
   {% endif %}
 
   <p class="notes">
-    Source: <a href="https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics" target="_blank" rel="noopener">FINRA Margin Statistics</a> (monthly, published in the third week of the next month; not a timing tool) and S&amp;P 500 monthly closes via Yahoo Finance.
+    Source: <a href="https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics" target="_blank" rel="noopener">FINRA Margin Statistics</a> (monthly, published in the third week of the next month; not a timing tool), S&amp;P 500 monthly closes via Yahoo Finance, and <a href="https://fred.stlouisfed.org/series/BAA10YM" target="_blank" rel="noopener">Moody's Baa–10Y Spread (FRED BAA10YM)</a>.
     Series notes: before 2010-02, FINRA reported cash and margin free credits as one combined value; some firms changed calculation methods after the April 2021 FINRA FAQ.
     Debit balances are reported gross and include short market value and non-purpose loans, excluding commodities, security-based swap, and DVP/RVP accounts.
     FINRA replaced day-trading margin requirements (including the $25,000 PDT minimum) with intraday margin standards effective 2026-06-04.
@@ -133,11 +134,11 @@ if (ROWS.length) {
   const pct = (sub, k) => sub.map(r => r[k] === null ? null : r[k] * 100);
   const fmtNum = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const fmtPct = v => v === null ? 'n/a' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-  let debtChart = null, yoyChart = null, hoverIdx = null;
+  let debtChart = null, yoyChart = null, spreadChart = null, hoverIdx = null;
   function syncHover(src, idx) {
     if (idx === hoverIdx) return;
     hoverIdx = idx;
-    for (const c of [debtChart, yoyChart]) {
+    for (const c of [debtChart, yoyChart, spreadChart]) {
       if (!c || c === src) continue;
       if (idx === null) {
         c.setActiveElements([]);
@@ -190,12 +191,16 @@ if (ROWS.length) {
       line('Margin Debt ($bn)', '#f59e0b', { yAxisID: 'y' }),
       line('S&P 500', '#38bdf8', { yAxisID: 'y1' }),
     ], { y: { position: 'left', ticks, grid, afterFit: pinY }, y1: { position: 'right', ticks, grid: { drawOnChartArea: false }, afterFit: pinY } });
+    const blankRight = { display: true, position: 'right', grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: pinY };
     yoyChart = chart('yoy-chart', [
       line('Debit YoY (%)', '#f59e0b'),
       line('S&P 500 YoY (%)', '#38bdf8'),
       line(`+${HOT}% Hot`, 'rgba(239,68,68,0.6)', { borderDash: [5, 5], borderWidth: 1 }),
-    ], { y: { ticks, grid, afterFit: pinY }, y1: { display: true, position: 'right', grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: pinY } });
-    document.addEventListener('touchstart', e => { if (!debtChart.canvas.contains(e.target) && !yoyChart.canvas.contains(e.target)) syncHover(null, null); }, { passive: true });
+    ], { y: { ticks, grid, afterFit: pinY }, y1: blankRight });
+    spreadChart = chart('spread-chart', [
+      line('Baa–10Y Spread (%)', '#c084fc'),
+    ], { y: { ticks, grid, afterFit: pinY }, y1: blankRight });
+    document.addEventListener('touchstart', e => { if (![debtChart, yoyChart, spreadChart].some(c => c.canvas.contains(e.target))) syncHover(null, null); }, { passive: true });
   }
   const setData = (c, labels, series) => { c.data.labels = labels; series.forEach((d, i) => { c.data.datasets[i].data = d; }); c.update('none'); };
   function applyRange(lo, hi) {
@@ -205,17 +210,19 @@ if (ROWS.length) {
     fillEl.style.left = `${(lo / span) * 100}%`;
     fillEl.style.width = `${((hi - lo) / span) * 100}%`;
     labelEl.textContent = `${sub[0].month} – ${sub[sub.length - 1].month} (${sub.length} months)`;
-    if (debtChart && yoyChart) {
+    if (debtChart && yoyChart && spreadChart) {
       const labels = sub.map(r => r.month);
       setData(debtChart, labels, [sub.map(r => r.debit / 1000), sub.map(r => r.spx)]);
       setData(yoyChart, labels, [pct(sub, 'debit_yoy'), pct(sub, 'spx_yoy'), sub.map(() => HOT)]);
+      setData(spreadChart, labels, [sub.map(r => r.baa_spread)]);
     }
     const frag = document.createDocumentFragment();
     for (let i = sub.length - 1; i >= 0; i--) {
       const r = sub[i], tr = document.createElement('tr');
       const net = `$${r.net_credit >= 0 ? '+' : '-'}${fmtNum(Math.abs(r.net_credit) / 1000)}`;
       [r.month, `$${fmtNum(r.debit / 1000)}`, fmtPct(r.debit_yoy), r.spx === null ? 'n/a' : fmtNum(r.spx),
-       fmtPct(r.spx_yoy), net, r.debit_per_spx === null ? 'n/a' : r.debit_per_spx.toFixed(1), r.regime || 'n/a'].forEach((text, idx) => {
+       fmtPct(r.spx_yoy), net, r.debit_per_spx === null ? 'n/a' : r.debit_per_spx.toFixed(1),
+       r.baa_spread === null ? 'n/a' : `${r.baa_spread.toFixed(2)}%`, r.regime || 'n/a'].forEach((text, idx) => {
         const td = document.createElement('td');
         if (idx === 0) { const c = document.createElement('code'); c.textContent = text; td.appendChild(c); } else td.textContent = text;
         tr.appendChild(td);

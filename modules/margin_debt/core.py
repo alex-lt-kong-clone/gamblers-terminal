@@ -1,5 +1,6 @@
 """Fetch, parse, and derive FINRA margin debt and S&P 500 leverage metrics."""
 
+import csv
 import io
 import math
 import re
@@ -20,7 +21,8 @@ HEADER = (
 )
 Month = TypedDict("Month", {
     "month": str, "debit": float, "credit": float, "net_credit": float, "debit_yoy": float | None, "spx": float | None,
-    "spx_yoy": float | None, "debit_per_spx": float | None, "hot": bool, "rollover": bool, "regime": str | None,
+    "spx_yoy": float | None, "debit_per_spx": float | None, "baa_spread": float | None, "hot": bool, "rollover": bool,
+    "regime": str | None,
 })
 
 
@@ -56,10 +58,33 @@ def fetch_spx() -> dict[str, float]:
     return out
 
 
-def derive(finra: list[tuple[str, float, float]], spx: dict[str, float]) -> list[Month]:
+def fetch_baa() -> dict[str, float]:
+    resp = requests.get(config.FRED_BAA_URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=_HTTP_TIMEOUT)
+    resp.raise_for_status()
+    rows = csv.reader(io.StringIO(resp.text))
+    if next(rows, None) != ["observation_date", "BAA10YM"]:
+        raise ValueError("unexpected FRED BAA10YM header")
+    out: dict[str, float] = {}
+    for row in rows:
+        if len(row) < 2 or row[1] in ("", ".") or not _MONTH_RE.fullmatch(row[0][:7]):
+            continue
+        val = float(row[1])
+        if math.isfinite(val):
+            out[row[0][:7]] = val
+    if not out:
+        raise ValueError("no valid BAA10YM values returned")
+    return out
+
+
+def derive(
+    finra: list[tuple[str, float, float]],
+    spx: dict[str, float],
+    baa: dict[str, float] | None = None,
+) -> list[Month]:
     out: list[Month] = []
     record = 0.0
     base: float | None = None
+    baa_map = baa or {}
     for month, debit, credit in finra:
         record, px = max(record, debit), spx.get(month)
         ago = out[-12] if len(out) >= 12 else None
@@ -73,7 +98,7 @@ def derive(finra: list[tuple[str, float, float]], spx: dict[str, float]) -> list
             month=month, debit=debit, credit=credit, net_credit=credit - debit, debit_yoy=yoy, spx=px,
             spx_yoy=px / ago_px - 1 if px is not None and ago_px is not None else None,
             debit_per_spx=100 * debit / px / base if px is not None and base is not None else None,
-            hot=hot, rollover=rollover,
+            baa_spread=baa_map.get(month), hot=hot, rollover=rollover,
             regime="Rollover" if rollover else "Hot" if hot else None if yoy is None else "Expanding" if yoy >= 0 else "Contracting",
         ))
     return out
@@ -90,5 +115,5 @@ def summary(rows: list[Month]) -> dict[str, object]:
 
 
 def compute() -> dict[str, object]:
-    rows = derive(parse_finra(fetch_finra()), fetch_spx())
+    rows = derive(parse_finra(fetch_finra()), fetch_spx(), fetch_baa())
     return {"rows": rows, **summary(rows)}
