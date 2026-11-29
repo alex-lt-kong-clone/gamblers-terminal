@@ -49,10 +49,13 @@ def test_parse_finra_sorts_and_sums_credits() -> None:
         _xlsx(_valid_rows(10)),
         b"<html>not an xlsx</html>",
         _xlsx([("2000-13", 100.0, 40.0, 10.0), *_valid_rows()[1:]]),
+        _xlsx([("2000-01", None, 40.0, 10.0), *_valid_rows()[1:]]),
+        _xlsx([("2000-01", 100.0, "nan", 10.0), *_valid_rows()[1:]]),
+        _xlsx([("2000-01", True, 40.0, 10.0), *_valid_rows()[1:]]),
         _xlsx([*_valid_rows()[:10], *_valid_rows()[11:]]),
         _xlsx([_valid_rows()[0], _valid_rows()[0], *_valid_rows()[1:]]),
     ],
-    ids=["bad-header", "too-few-rows", "html-bytes", "bad-month", "gap", "duplicate"],
+    ids=["bad-header", "too-few-rows", "html-bytes", "bad-month", "empty-debit", "nan-text", "bool", "gap", "duplicate"],
 )
 def test_parse_finra_rejects_invalid_inputs(payload: bytes) -> None:
     with pytest.raises((ValueError, zipfile.BadZipFile)):

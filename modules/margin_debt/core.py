@@ -1,6 +1,7 @@
 """Fetch, parse, and derive FINRA margin debt and S&P 500 leverage metrics."""
 
 import io
+import math
 import re
 from typing import TypedDict
 
@@ -59,10 +60,10 @@ def parse_finra(data: bytes) -> list[tuple[str, float, float]]:
         raise ValueError("unexpected FINRA header")
     parsed: list[tuple[str, float, float]] = []
     for a, b, c, d in rows:
-        if not isinstance(a, str) or not _MONTH_RE.fullmatch(a):
-            raise ValueError(f"invalid month cell: {a!r}")
-        if b is None or c is None:
-            raise ValueError(f"missing debit/credit for {a}")
+        if not (isinstance(a, str) and _MONTH_RE.fullmatch(a)) or not all(
+            type(v) in (int, float) and math.isfinite(v) for v in (b, c, d or 0)
+        ):
+            raise ValueError(f"bad FINRA row: {a!r}")
         parsed.append((a, float(b), float(c) + float(d or 0)))
     parsed.sort(key=lambda r: r[0])
     if len(parsed) < MIN_ROWS:
