@@ -21,7 +21,6 @@ def _months(n: int, start_year: int = 2000) -> list[str]:
 def _xlsx(rows: list[tuple[object, ...]], header: tuple[object, ...] = core.HEADER) -> bytes:
     wb = openpyxl.Workbook()
     ws = wb.active
-    assert ws is not None
     ws.append(list(header))
     for row in rows:
         ws.append(list(row))
@@ -32,6 +31,10 @@ def _xlsx(rows: list[tuple[object, ...]], header: tuple[object, ...] = core.HEAD
 
 def _valid_rows(n: int = core.MIN_ROWS) -> list[tuple[object, ...]]:
     return [(m, 100.0 + i, 40.0, None if i == 0 else 10.0) for i, m in enumerate(_months(n))]
+
+
+def _derive(debits: list[float]) -> list[core.Month]:
+    return core.derive([(m, d, 50.0) for m, d in zip(_months(len(debits)), debits, strict=True)], {})
 
 
 def test_parse_finra_sorts_and_sums_credits() -> None:
@@ -89,19 +92,12 @@ def test_derive_metrics_and_missing_spx() -> None:
 
 
 def test_derive_hot_base_effect_and_rollover() -> None:
-    months = _months(28)
-    debits = [100.0] * 12 + [150.0, 130.0] + [80.0] * 12 + [120.0, 100.0]
-    finra = [(m, d, 50.0) for m, d in zip(months, debits, strict=True)]
-    out = core.derive(finra, {})
+    out = _derive([100.0] * 12 + [150.0, 130.0] + [80.0] * 12 + [120.0, 100.0])
     assert out[12]["hot"] is True and out[12]["regime"] == "Hot"
     assert out[13]["rollover"] is True and out[13]["regime"] == "Rollover"
     assert out[26]["debit_yoy"] == pytest.approx(0.50)
     assert out[26]["hot"] is False and out[26]["regime"] == "Expanding"
     assert out[27]["rollover"] is False and out[27]["regime"] == "Expanding"
-
-
-def _derive(debits: list[float]) -> list[core.Month]:
-    return core.derive([(m, d, 50.0) for m, d in zip(_months(len(debits)), debits, strict=True)], {})
 
 
 @pytest.mark.parametrize(
