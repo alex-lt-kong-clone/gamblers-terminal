@@ -60,7 +60,6 @@ td:nth-child(n+2):nth-child(-n+8), th:nth-child(n+2):nth-child(-n+8) { text-alig
     <div class="kpi"><div class="label">S&amp;P 500 YoY</div><div class="val {{ 'up' if latest.spx_yoy is not none and latest.spx_yoy >= 0 else 'down' }}">{% if latest.spx_yoy is not none %}{{ "{:+.1%}".format(latest.spx_yoy) }}{% else %}n/a{% endif %}</div></div>
     <div class="kpi"><div class="label">Net Credit</div><div class="val {{ 'up' if latest.net_credit >= 0 else 'down' }}">${{ "{:+,.1f}".format(latest.net_credit / 1000) }}bn</div></div>
     <div class="kpi"><div class="label">Debit / SPX (idx)</div><div class="val">{% if latest.debit_per_spx is not none %}{{ "{:.1f}".format(latest.debit_per_spx) }}{% else %}n/a{% endif %}</div></div>
-    <div class="kpi"><div class="label">Regime</div><div class="val {{ 'down' if latest.regime == 'Rollover' else ('hot' if latest.regime == 'Hot' else '') }}">{{ latest.regime or 'n/a' }}</div></div>
     {% if rollover_at is not none %}
     <div class="kpi"><div class="label">Rollover Armed</div><div class="val hot">&le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn</div></div>
     {% endif %}
