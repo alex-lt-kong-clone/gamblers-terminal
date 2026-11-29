@@ -8,6 +8,7 @@ One FastAPI app: a landing page mounting each tool as a self-contained **module*
 | P/E Monitor | `/pe-monitor` | Forward & TTM P/E watchlist. |
 | Pyramiding Calculator | `/averaging-calc` | Shares to add to move a position's P/L% to a target. |
 | AI Ratios | `/ai-ratios` | S&P 500 AI-exposure share. |
+| Margin Debt | `/margin-debt` | FINRA monthly margin debt and leverage regimes compared with the S&P 500. |
 | Crypto Tracker | `/crypto-tracker` | Multi-asset crypto portfolio TWR / MWR / CAGR from on-chain flows. |
 
 ## Run
