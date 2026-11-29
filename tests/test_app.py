@@ -27,6 +27,7 @@ def test_prefixed_api_routes(make_app: Callable[..., FastAPI]) -> None:
 def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
     assert c.get("/static/icon-192.png").status_code == 200
+    assert c.get("/static/chart.umd.js").status_code == 200
     assert c.get("/pe-monitor/static/icon.svg").status_code == 200
     assert c.get("/favicon.ico").status_code == 200
 
