@@ -65,7 +65,7 @@ def test_parse_finra_rejects_invalid_inputs(payload: bytes, error: str) -> None:
         core.parse_finra(payload)
 
 
-def test_fetch_spx_drops_nan_inf_and_nonpositive(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fetch_closes_drops_nan_inf_and_nonpositive(monkeypatch: pytest.MonkeyPatch) -> None:
     idx = pd.to_datetime(["2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01", "2024-05-01"])
     df = pd.DataFrame({"Close": [5000.0, float("nan"), float("inf"), 0.0, -10.0]}, index=idx)
     seen: list[str] = []
@@ -75,8 +75,8 @@ def test_fetch_spx_drops_nan_inf_and_nonpositive(monkeypatch: pytest.MonkeyPatch
         return SimpleNamespace(history=lambda **_kw: df)
 
     monkeypatch.setattr("modules.margin_debt.core.yf.Ticker", fake_ticker)
-    assert core.fetch_spx() == {"2024-01": 5000.0}
-    assert core.fetch_ndx() == {"2024-01": 5000.0}
+    assert core.fetch_closes(config.SPX_TICKER) == {"2024-01": 5000.0}
+    assert core.fetch_closes(config.NDX_TICKER) == {"2024-01": 5000.0}
     assert seen == [config.SPX_TICKER, config.NDX_TICKER]
 
 
@@ -122,10 +122,11 @@ def test_derive_metrics_and_missing_spx() -> None:
 def test_derive_hot_base_effect_and_rollover() -> None:
     out = _derive([100.0] * 12 + [150.0, 130.0] + [80.0] * 12 + [120.0, 100.0])
     assert out[12]["hot"] is True and out[12]["regime"] == "Hot"
-    assert out[13]["rollover"] is True and out[13]["regime"] == "Rollover"
+    assert out[13]["regime"] == "Rollover"
+    assert out[25]["regime"] == "Contracting"
     assert out[26]["debit_yoy"] == pytest.approx(0.50)
     assert out[26]["hot"] is False and out[26]["regime"] == "Expanding"
-    assert out[27]["rollover"] is False and out[27]["regime"] == "Expanding"
+    assert out[27]["regime"] == "Expanding"
 
 
 @pytest.mark.parametrize(
@@ -138,20 +139,12 @@ def test_derive_hot_base_effect_and_rollover() -> None:
     ],
 )
 def test_derive_rollover_window_edges(debits: list[float], rollover: bool) -> None:
-    assert _derive(debits)[-1]["rollover"] is rollover
+    assert (_derive(debits)[-1]["regime"] == "Rollover") is rollover
 
 
 @pytest.mark.parametrize("k, rollover_at", [(10, 135.0), (11, 117.0), (12, None)])
 def test_summary_rollover_at_window_edges(k: int, rollover_at: float | None) -> None:
     assert core.summary(_derive([100.0] * 12 + [150.0] + [130.0] * k))["rollover_at"] == rollover_at
-
-
-def test_summary_record_and_contracting() -> None:
-    rows = _derive([100.0] * 12 + [110.0, 90.0])
-    assert core.summary(rows[:-1])["record"] is True
-    s = core.summary(rows)
-    assert s["record"] is False and s["as_of"] == rows[-1]["month"]
-    assert rows[-1]["regime"] == "Contracting"
 
 
 @pytest.fixture
@@ -169,9 +162,8 @@ def test_cache_refresh_keeps_last_good_on_error(
 ) -> None:
     payload = _xlsx(_valid_rows())
     monkeypatch.setattr(core, "fetch_finra", lambda: payload)
-    monkeypatch.setattr(core, "fetch_spx", lambda: {"2000-01": 1400.0})
+    monkeypatch.setattr(core, "fetch_closes", lambda t: {"2000-01": 1400.0 if t == config.SPX_TICKER else 3500.0})
     monkeypatch.setattr(core, "fetch_baa", lambda: {"2000-01": 1.6})
-    monkeypatch.setattr(core, "fetch_ndx", lambda: {"2000-01": 3500.0})
     good = cache.refresh()
     assert good["stale"] is False and good["last_error"] is None
     assert good["as_of"] == _months(core.MIN_ROWS)[-1]
@@ -210,9 +202,8 @@ def test_dashboard_and_api_data(
 
     payload = _xlsx(_valid_rows())
     monkeypatch.setattr(core, "fetch_finra", lambda: payload)
-    monkeypatch.setattr(core, "fetch_spx", lambda: {"2000-01": 1400.0})
+    monkeypatch.setattr(core, "fetch_closes", lambda t: {"2000-01": 1400.0 if t == config.SPX_TICKER else 3500.0})
     monkeypatch.setattr(core, "fetch_baa", lambda: {"2000-01": 1.6})
-    monkeypatch.setattr(core, "fetch_ndx", lambda: {"2000-01": 3500.0})
     r = c.post("/margin-debt/api/refresh")
     assert r.status_code == 200
 
