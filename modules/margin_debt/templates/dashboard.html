@@ -142,18 +142,22 @@ if (ROWS.length) {
       scales[id].afterBuildTicks = isLog ? logTicks : undefined;
       scales[id].min = scales[id].max = undefined;
     });
-    if (!isLog) return;
-    const bounds = [dSeries, sSeries, nSeries].map(a => {
-      const p = a.filter(v => v !== null && v > 0);
-      return p.length ? [Math.min(...p), Math.max(...p)] : null;
-    });
-    if (!bounds[0]) return;
-    const span = Math.max(1.2, ...bounds.filter(Boolean).map(([lo, hi]) => hi / lo)) * 1.15;
-    const half = Math.sqrt(span);
-    bounds.forEach((b, i) => {
+    const series = [dSeries, sSeries, nSeries];
+    const bases = series.map(a => a.find(v => v !== null && v > 0) ?? null);
+    const rels = series.flatMap((a, i) => bases[i] ? a.filter(v => v !== null && v > 0).map(v => v / bases[i]) : []);
+    if (!rels.length) return;
+    const lo = Math.min(...rels), hi = Math.max(...rels);
+    let minM, maxM;
+    if (isLog) {
+      const pad = Math.max(hi / lo, 1.2) ** 0.06;
+      minM = lo / pad; maxM = hi * pad;
+    } else {
+      const pad = Math.max((hi - lo) * 0.06, 0.05);
+      minM = Math.max(0, lo - pad); maxM = hi + pad;
+    }
+    bases.forEach((b, i) => {
       if (!b) return;
-      const mid = Math.sqrt(b[0] * b[1]);
-      scales[ids[i]].min = mid / half; scales[ids[i]].max = mid * half;
+      scales[ids[i]].min = b * minM; scales[ids[i]].max = b * maxM;
     });
   }
   function syncHover(src, idx) {
