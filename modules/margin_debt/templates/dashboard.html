@@ -212,7 +212,7 @@ if (ROWS.length) {
         },
       });
     };
-    const debtTicks = color => ({ ...ticks, color, callback: v => Number(v).toLocaleString('en-US') });
+    const debtTicks = color => ({ ...ticks, color, includeBounds: false, callback: v => Number(v).toLocaleString('en-US') });
     debtChart = chart('debt-chart', [
       line('Margin Debt ($bn)', '#f59e0b', { yAxisID: 'y' }),
       line('S&P 500', '#38bdf8', { yAxisID: 'y1' }),
