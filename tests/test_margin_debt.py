@@ -81,17 +81,10 @@ def test_fetch_closes_drops_nan_inf_and_nonpositive(monkeypatch: pytest.MonkeyPa
 
 
 def test_fetch_baa_parses_and_rejects_bad_header(monkeypatch: pytest.MonkeyPatch) -> None:
-    csv_body = "observation_date,BAA10YM\n2024-01-01,1.72\n2024-02-01,.\n2024-03-01,nan\n"
-    monkeypatch.setattr(
-        "modules.margin_debt.core.requests.get",
-        lambda *_a, **_kw: SimpleNamespace(text=csv_body, raise_for_status=lambda: None),
-    )
+    body = "observation_date,BAA10YM\n2024-01-01,1.72\n2024-02-01,.\n2024-03-01,nan\n"
+    monkeypatch.setattr("modules.margin_debt.core.requests.get", lambda *_a, **_kw: SimpleNamespace(text=body, raise_for_status=lambda: None))
     assert core.fetch_baa() == {"2024-01": 1.72}
-
-    monkeypatch.setattr(
-        "modules.margin_debt.core.requests.get",
-        lambda *_a, **_kw: SimpleNamespace(text="date,WRONG\n2024-01-01,1.0\n", raise_for_status=lambda: None),
-    )
+    body = "date,WRONG\n2024-01-01,1.0\n"
     with pytest.raises(ValueError, match="header"):
         core.fetch_baa()
 
@@ -155,15 +148,19 @@ def restore_state() -> Iterator[None]:
     cache._state.update(snap)
 
 
+def _stub_fetches(monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = _xlsx(_valid_rows())
+    monkeypatch.setattr(core, "fetch_finra", lambda: payload)
+    monkeypatch.setattr(core, "fetch_closes", lambda t: {"2000-01": 1400.0 if t == config.SPX_TICKER else 3500.0})
+    monkeypatch.setattr(core, "fetch_baa", lambda: {"2000-01": 1.6})
+
+
 def test_cache_refresh_keeps_last_good_on_error(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     restore_state: None,
 ) -> None:
-    payload = _xlsx(_valid_rows())
-    monkeypatch.setattr(core, "fetch_finra", lambda: payload)
-    monkeypatch.setattr(core, "fetch_closes", lambda t: {"2000-01": 1400.0 if t == config.SPX_TICKER else 3500.0})
-    monkeypatch.setattr(core, "fetch_baa", lambda: {"2000-01": 1.6})
+    _stub_fetches(monkeypatch)
     good = cache.refresh()
     assert good["stale"] is False and good["last_error"] is None
     assert good["as_of"] == _months(core.MIN_ROWS)[-1]
@@ -200,10 +197,7 @@ def test_dashboard_and_api_data(
     assert empty.status_code == 200 and "No data yet. Click Refresh." in empty.text
     assert "const HOT = 50.0;" in empty.text and 'id="range-start"' not in empty.text
 
-    payload = _xlsx(_valid_rows())
-    monkeypatch.setattr(core, "fetch_finra", lambda: payload)
-    monkeypatch.setattr(core, "fetch_closes", lambda t: {"2000-01": 1400.0 if t == config.SPX_TICKER else 3500.0})
-    monkeypatch.setattr(core, "fetch_baa", lambda: {"2000-01": 1.6})
+    _stub_fetches(monkeypatch)
     r = c.post("/margin-debt/api/refresh")
     assert r.status_code == 200
 
