@@ -139,21 +139,25 @@ if (ROWS.length) {
     const scales = debtChart.options.scales, ids = ['y', 'y1', 'y2'];
     ids.forEach(id => {
       scales[id].type = isLog ? 'logarithmic' : 'linear';
-      if (id !== 'y2') scales[id].afterBuildTicks = isLog ? logTicks : undefined;
+      scales[id].afterBuildTicks = isLog ? logTicks : undefined;
       scales[id].min = scales[id].max = undefined;
     });
-    if (!isLog) return;
-    const bounds = [dSeries, sSeries, nSeries].map(a => {
-      const p = a.filter(v => v !== null && v > 0);
-      return p.length ? [Math.min(...p), Math.max(...p)] : null;
-    });
-    if (!bounds[0]) return;
-    const span = Math.max(1.2, ...bounds.filter(Boolean).map(([lo, hi]) => hi / lo)) * 1.15;
-    const half = Math.sqrt(span);
-    bounds.forEach((b, i) => {
+    const series = [dSeries, sSeries, nSeries];
+    const bases = series.map(a => a.find(v => v !== null && v > 0) ?? null);
+    const rels = series.flatMap((a, i) => bases[i] ? a.filter(v => v !== null && v > 0).map(v => v / bases[i]) : []);
+    if (!rels.length) return;
+    const lo = Math.min(...rels), hi = Math.max(...rels);
+    let minM, maxM;
+    if (isLog) {
+      const pad = Math.max(hi / lo, 1.2) ** 0.06;
+      minM = lo / pad; maxM = hi * pad;
+    } else {
+      const pad = Math.max((hi - lo) * 0.06, 0.05);
+      minM = Math.max(0, lo - pad); maxM = hi + pad;
+    }
+    bases.forEach((b, i) => {
       if (!b) return;
-      const mid = Math.sqrt(b[0] * b[1]);
-      scales[ids[i]].min = mid / half; scales[ids[i]].max = mid * half;
+      scales[ids[i]].min = b * minM; scales[ids[i]].max = b * maxM;
     });
   }
   function syncHover(src, idx) {
@@ -174,7 +178,7 @@ if (ROWS.length) {
   }
   if (typeof Chart !== 'undefined') {
     const grid = { color: 'rgba(255,255,255,0.08)' }, ticks = { color: '#9ca3af', maxTicksLimit: 12 };
-    const pinY = a => { a.width = 60; };
+    const pinW = w => a => { a.width = w; }, pinY = pinW(60);
     const guides = {
       id: 'guides',
       beforeDatasetsDraw(c) {
@@ -208,17 +212,17 @@ if (ROWS.length) {
         },
       });
     };
-    const debtTicks = { ...ticks, callback: v => Number(v).toLocaleString('en-US') };
+    const debtTicks = color => ({ ...ticks, color, callback: v => Number(v).toLocaleString('en-US') });
     debtChart = chart('debt-chart', [
       line('Margin Debt ($bn)', '#f59e0b', { yAxisID: 'y' }),
       line('S&P 500', '#38bdf8', { yAxisID: 'y1' }),
       line('Nasdaq-100', '#f472b6', { yAxisID: 'y2' }),
     ], {
-      y: { type: 'logarithmic', position: 'left', ticks: debtTicks, grid, afterFit: pinY, afterBuildTicks: logTicks },
-      y1: { type: 'logarithmic', position: 'right', ticks: debtTicks, grid: { drawOnChartArea: false }, afterFit: pinY, afterBuildTicks: logTicks },
-      y2: { type: 'logarithmic', display: false },
+      y: { type: 'logarithmic', position: 'left', ticks: debtTicks('#f59e0b'), grid, afterFit: pinY, afterBuildTicks: logTicks },
+      y1: { type: 'logarithmic', position: 'right', ticks: debtTicks('#38bdf8'), grid: { drawOnChartArea: false }, afterFit: pinY, afterBuildTicks: logTicks },
+      y2: { type: 'logarithmic', position: 'right', ticks: debtTicks('#f472b6'), grid: { drawOnChartArea: false }, afterFit: pinY, afterBuildTicks: logTicks },
     });
-    const blankRight = { display: true, position: 'right', grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: pinY };
+    const blankRight = { display: true, position: 'right', grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: pinW(120) };
     yoyChart = chart('yoy-chart', [
       line('Debit YoY (%)', '#f59e0b'),
       line('S&P 500 YoY (%)', '#38bdf8'),
