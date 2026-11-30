@@ -218,6 +218,11 @@ def test_dashboard_and_api_data(
     assert page.status_code == 200 and _months(core.MIN_ROWS)[-1] in page.text
     assert 'id="range-start"' in page.text and 'id="range-end"' in page.text and 'id="rows-body"' in page.text
     assert 'id="spread-chart"' in page.text and 'id="scale-toggle"' in page.text and "<th>Nasdaq-100</th>" in page.text and "kpi-grid" not in page.text
+    assert "ROLLOVER ARMED" not in page.text
+
+    cache._state.update(rollover_at=1351900.0, latest={**cache._state["latest"], "debit": 1448400.0})  # type: ignore[dict-item]
+    armed_page = c.get("/margin-debt/")
+    assert "ROLLOVER ARMED: next print &le; $1,351.9bn (−6.7%)" in armed_page.text
 
     api = c.get("/margin-debt/api/data")
     assert api.status_code == 200
