@@ -43,7 +43,7 @@ td:nth-child(n+2):nth-child(-n+11), th:nth-child(n+2):nth-child(-n+11) { text-al
   <div class="term-subbar">FINRA Customer Margin Balances vs. S&amp;P 500 &amp; Nasdaq-100</div>
 
   <p class="ts">
-  {% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% if rollover_at is not none and latest %} · <span class="hot">ROLLOVER ARMED: next print &le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn ({{ "{:+.1%}".format(rollover_at / latest.debit - 1).replace("-", "−") }})</span>{% endif %}{% else %}No data yet. Click Refresh.{% endif %}
+  {% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% if rollover_at is not none and latest %} · <span class="hot">ROLLOVER{{ '' if latest.regime == 'Rollover' else ' ARMED' }}: next print &le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn ({{ "{:+.1%}".format(rollover_at / latest.debit - 1).replace("-", "−") }})</span>{% endif %}{% else %}No data yet. Click Refresh.{% endif %}
   </p>
   {% if stale or last_error %}
   <p class="notes warn">&#9888; Data may be stale{% if last_error %} &mdash; {{ last_error }}{% endif %}.</p>
@@ -212,7 +212,7 @@ if (ROWS.length) {
         },
       });
     };
-    const debtTicks = color => ({ ...ticks, color, callback: v => Number(v).toLocaleString('en-US') });
+    const debtTicks = color => ({ ...ticks, color, includeBounds: false, callback: v => Number(v).toLocaleString('en-US') });
     debtChart = chart('debt-chart', [
       line('Margin Debt ($bn)', '#f59e0b', { yAxisID: 'y' }),
       line('S&P 500', '#38bdf8', { yAxisID: 'y1' }),
