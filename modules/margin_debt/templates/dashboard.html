@@ -27,7 +27,7 @@
 .range-track input[type=range]:focus { border-color: transparent; }
 .range-track input[type=range]::-webkit-slider-thumb { pointer-events: auto; appearance: none; -webkit-appearance: none; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); cursor: ew-resize; }
 .range-track input[type=range]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); border-radius: 0; cursor: ew-resize; }
-td:nth-child(n+2):nth-child(-n+11), th:nth-child(n+2):nth-child(-n+11) { text-align: right; }
+td:nth-child(n+2):nth-child(-n+12), th:nth-child(n+2):nth-child(-n+12) { text-align: right; }
 </style>
 </head>
 <body>
@@ -75,7 +75,7 @@ td:nth-child(n+2):nth-child(-n+11), th:nth-child(n+2):nth-child(-n+11) { text-al
 
   <table>
   <thead>
-    <tr><th>Month</th><th>Debit ($bn)</th><th>Debit YoY</th><th>S&amp;P 500</th><th>S&amp;P YoY</th><th>Nasdaq-100</th><th>NDX YoY</th><th>Debit/SPX YoY</th><th>Net Credit ($bn)</th><th>Debit/SPX</th><th>Baa–10Y</th><th>Regime</th></tr>
+    <tr><th>Month</th><th>Debit ($bn)</th><th>Debit YoY</th><th>S&amp;P 500</th><th>S&amp;P YoY</th><th>Nasdaq-100</th><th>NDX YoY</th><th>Debit/SPX YoY</th><th>Debit/NDX YoY</th><th>Net Credit ($bn)</th><th>Debit/SPX</th><th>Baa–10Y</th><th>Regime</th></tr>
   </thead>
   <tbody id="rows-body"></tbody>
   </table>
@@ -228,6 +228,7 @@ if (ROWS.length) {
       line('S&P 500 YoY (%)', '#38bdf8'),
       line('Nasdaq-100 YoY (%)', '#f472b6'),
       line('Debit/SPX YoY (%)', '#2ecc71'),
+      line('Debit/NDX YoY (%)', '#2dd4bf'),
       line(`+${HOT}% Hot`, 'rgba(239,68,68,0.6)', { borderDash: [5, 5], borderWidth: 1 }),
     ], { y: { ticks, grid, afterFit: pinY }, y1: blankRight });
     spreadChart = chart('spread-chart', [
@@ -248,7 +249,7 @@ if (ROWS.length) {
       const dSeries = sub.map(r => r.debit / 1000), sSeries = sub.map(r => r.spx), nSeries = sub.map(r => r.ndx);
       syncDebtScales(dSeries, sSeries, nSeries);
       setData(debtChart, labels, [dSeries, sSeries, nSeries]);
-      setData(yoyChart, labels, [pct(sub, 'debit_yoy'), pct(sub, 'spx_yoy'), pct(sub, 'ndx_yoy'), pct(sub, 'debit_per_spx_yoy'), sub.map(() => HOT)]);
+      setData(yoyChart, labels, [pct(sub, 'debit_yoy'), pct(sub, 'spx_yoy'), pct(sub, 'ndx_yoy'), pct(sub, 'debit_per_spx_yoy'), pct(sub, 'debit_per_ndx_yoy'), sub.map(() => HOT)]);
       setData(spreadChart, labels, [sub.map(r => r.baa_spread)]);
     }
     const frag = document.createDocumentFragment();
@@ -256,7 +257,8 @@ if (ROWS.length) {
       const r = sub[i], tr = document.createElement('tr');
       const net = `$${r.net_credit >= 0 ? '+' : '-'}${fmtNum(Math.abs(r.net_credit) / 1000)}`;
       [r.month, `$${fmtNum(r.debit / 1000)}`, fmtPct(r.debit_yoy), r.spx === null ? 'n/a' : fmtNum(r.spx),
-       fmtPct(r.spx_yoy), r.ndx === null ? 'n/a' : fmtNum(r.ndx), fmtPct(r.ndx_yoy), fmtPct(r.debit_per_spx_yoy), net,
+       fmtPct(r.spx_yoy), r.ndx === null ? 'n/a' : fmtNum(r.ndx), fmtPct(r.ndx_yoy), fmtPct(r.debit_per_spx_yoy),
+       fmtPct(r.debit_per_ndx_yoy), net,
        r.debit_per_spx === null ? 'n/a' : r.debit_per_spx.toFixed(1),
        r.baa_spread === null ? 'n/a' : `${r.baa_spread.toFixed(2)}%`, r.regime || 'n/a'].forEach((text, idx) => {
         const td = document.createElement('td');

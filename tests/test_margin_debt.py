@@ -108,11 +108,13 @@ def test_derive_metrics_and_missing_spx() -> None:
     assert out[1]["debit_per_spx"] == pytest.approx(100.0)
     assert out[12]["net_credit"] == pytest.approx(-60.0)
     assert out[12]["debit_yoy"] == pytest.approx(0.20)
-    assert out[12]["spx_yoy"] is None and out[12]["ndx_yoy"] is None and out[12]["debit_per_spx_yoy"] is None
+    assert out[12]["spx_yoy"] is None and out[12]["ndx_yoy"] is None
+    assert out[12]["debit_per_spx_yoy"] is None and out[12]["debit_per_ndx_yoy"] is None
     assert out[12]["regime"] == "Expanding"
     assert out[13]["spx_yoy"] == pytest.approx(0.25)
     assert out[13]["ndx"] == pytest.approx(1400.0) and out[13]["ndx_yoy"] == pytest.approx(0.40)
     assert out[13]["debit_per_spx_yoy"] == pytest.approx((1 + 0.20) / (1 + 0.25) - 1)
+    assert out[13]["debit_per_ndx_yoy"] == pytest.approx((1 + 0.20) / (1 + 0.40) - 1)
     assert out[13]["debit_per_spx"] == pytest.approx(100.0 * (120.0 / 250.0) / (100.0 / 200.0))
     assert out[13]["baa_spread"] == pytest.approx(1.46)
 
@@ -217,7 +219,8 @@ def test_dashboard_and_api_data(
     page = c.get("/margin-debt/")
     assert page.status_code == 200 and _months(core.MIN_ROWS)[-1] in page.text
     assert 'id="range-start"' in page.text and 'id="range-end"' in page.text and 'id="rows-body"' in page.text
-    assert 'id="spread-chart"' in page.text and 'id="scale-toggle"' in page.text and "<th>Nasdaq-100</th>" in page.text and "kpi-grid" not in page.text
+    assert 'id="spread-chart"' in page.text and 'id="scale-toggle"' in page.text and "kpi-grid" not in page.text
+    assert "<th>Nasdaq-100</th>" in page.text and "<th>Debit/NDX YoY</th>" in page.text
     assert "ROLLOVER ARMED" not in page.text
 
     cache._state.update(rollover_at=1351900.0, latest={**cache._state["latest"], "debit": 1448400.0})  # type: ignore[dict-item]
