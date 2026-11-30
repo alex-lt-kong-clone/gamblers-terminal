@@ -224,6 +224,9 @@ def test_dashboard_and_api_data(
     armed_page = c.get("/margin-debt/")
     assert "ROLLOVER ARMED: next print &le; $1,351.9bn (−6.7%)" in armed_page.text
 
+    cache._state.update(latest={**cache._state["latest"], "debit": 1300000.0, "regime": "Rollover"})  # type: ignore[dict-item]
+    assert "ROLLOVER: next print &le; $1,351.9bn (+4.0%)" in c.get("/margin-debt/").text
+
     api = c.get("/margin-debt/api/data")
     assert api.status_code == 200
     body = json.loads(api.text, parse_constant=lambda x: (_ for _ in ()).throw(ValueError(x)))
