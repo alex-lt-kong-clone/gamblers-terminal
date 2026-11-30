@@ -1,4 +1,4 @@
-"""Fetch, parse, and derive FINRA margin debt and S&P 500 leverage metrics."""
+"""Fetch, parse, and derive FINRA margin debt, S&P 500, Nasdaq-100, and Baa–10Y metrics."""
 
 import csv
 import io
