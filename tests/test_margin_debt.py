@@ -34,7 +34,7 @@ def _valid_rows(n: int = core.MIN_ROWS) -> list[tuple[object, ...]]:
 
 
 def _derive(debits: list[float]) -> list[core.Month]:
-    return core.derive([(m, d, 50.0) for m, d in zip(_months(len(debits)), debits, strict=True)], {})
+    return core.derive([(m, d, 50.0) for m, d in zip(_months(len(debits)), debits, strict=True)], {}, {}, {})
 
 
 def test_parse_finra_sorts_and_sums_credits() -> None:

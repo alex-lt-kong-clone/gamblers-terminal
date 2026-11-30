@@ -80,16 +80,14 @@ def fetch_baa() -> dict[str, float]:
 def derive(
     finra: list[tuple[str, float, float]],
     spx: dict[str, float],
-    baa: dict[str, float] | None = None,
-    ndx: dict[str, float] | None = None,
+    baa: dict[str, float],
+    ndx: dict[str, float],
 ) -> list[Month]:
     out: list[Month] = []
     record = 0.0
     base: float | None = None
-    baa_map = baa or {}
-    ndx_map = ndx or {}
     for month, debit, credit in finra:
-        record, px, npx = max(record, debit), spx.get(month), ndx_map.get(month)
+        record, px, npx = max(record, debit), spx.get(month), ndx.get(month)
         ago = out[-12] if len(out) >= 12 else None
         ago_px, ago_npx, yoy = (ago["spx"], ago["ndx"], debit / ago["debit"] - 1) if ago else (None, None, None)
         spx_yoy = px / ago_px - 1 if px is not None and ago_px is not None else None
@@ -105,7 +103,7 @@ def derive(
             debit_per_spx_yoy=(1 + yoy) / (1 + spx_yoy) - 1 if yoy is not None and spx_yoy is not None else None,
             debit_per_ndx_yoy=(1 + yoy) / (1 + ndx_yoy) - 1 if yoy is not None and ndx_yoy is not None else None,
             debit_per_spx=100 * debit / px / base if px is not None and base is not None else None,
-            baa_spread=baa_map.get(month), hot=hot,
+            baa_spread=baa.get(month), hot=hot,
             regime="Rollover" if rollover else "Hot" if hot else None if yoy is None else "Expanding" if yoy >= 0 else "Contracting",
         ))
     return out
