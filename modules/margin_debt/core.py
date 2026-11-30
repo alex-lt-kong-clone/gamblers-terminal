@@ -21,8 +21,8 @@ HEADER = (
 )
 Month = TypedDict("Month", {
     "month": str, "debit": float, "credit": float, "net_credit": float, "debit_yoy": float | None, "spx": float | None,
-    "spx_yoy": float | None, "yoy_gap": float | None, "debit_per_spx": float | None, "baa_spread": float | None,
-    "hot": bool, "rollover": bool, "regime": str | None,
+    "spx_yoy": float | None, "qqq": float | None, "qqq_yoy": float | None, "yoy_gap": float | None,
+    "debit_per_spx": float | None, "baa_spread": float | None, "hot": bool, "rollover": bool, "regime": str | None,
 })
 
 
@@ -50,12 +50,20 @@ def parse_finra(data: bytes) -> list[tuple[str, float, float]]:
     return parsed
 
 
-def fetch_spx() -> dict[str, float]:
-    closes = yf.Ticker(config.SPX_TICKER).history(period="max", interval="1mo")["Close"]
+def _fetch_closes(ticker: str) -> dict[str, float]:
+    closes = yf.Ticker(ticker).history(period="max", interval="1mo")["Close"]
     out = {ts.strftime("%Y-%m"): float(c) for ts, c in closes.items() if 0 < c < float("inf")}
     if not out:
-        raise ValueError("no valid S&P 500 closes returned")
+        raise ValueError(f"no valid {ticker} closes returned")
     return out
+
+
+def fetch_spx() -> dict[str, float]:
+    return _fetch_closes(config.SPX_TICKER)
+
+
+def fetch_qqq() -> dict[str, float]:
+    return _fetch_closes(config.QQQ_TICKER)
 
 
 def fetch_baa() -> dict[str, float]:
@@ -80,16 +88,19 @@ def derive(
     finra: list[tuple[str, float, float]],
     spx: dict[str, float],
     baa: dict[str, float] | None = None,
+    qqq: dict[str, float] | None = None,
 ) -> list[Month]:
     out: list[Month] = []
     record = 0.0
     base: float | None = None
     baa_map = baa or {}
+    qqq_map = qqq or {}
     for month, debit, credit in finra:
-        record, px = max(record, debit), spx.get(month)
+        record, px, qpx = max(record, debit), spx.get(month), qqq_map.get(month)
         ago = out[-12] if len(out) >= 12 else None
-        ago_px, yoy = (ago["spx"], debit / ago["debit"] - 1) if ago else (None, None)
+        ago_px, ago_qpx, yoy = (ago["spx"], ago["qqq"], debit / ago["debit"] - 1) if ago else (None, None, None)
         spx_yoy = px / ago_px - 1 if px is not None and ago_px is not None else None
+        qqq_yoy = qpx / ago_qpx - 1 if qpx is not None and ago_qpx is not None else None
         if px is not None and base is None:
             base = debit / px
         hot = yoy is not None and yoy >= config.HOT_YOY and debit >= config.HOT_NEAR_RECORD * record
@@ -97,7 +108,8 @@ def derive(
         rollover = debit <= (1 - config.ROLLOVER_DROP) * high and any(r["hot"] for r in out[-12:])
         out.append(Month(
             month=month, debit=debit, credit=credit, net_credit=credit - debit, debit_yoy=yoy, spx=px,
-            spx_yoy=spx_yoy, yoy_gap=yoy - spx_yoy if yoy is not None and spx_yoy is not None else None,
+            spx_yoy=spx_yoy, qqq=qpx, qqq_yoy=qqq_yoy,
+            yoy_gap=yoy - spx_yoy if yoy is not None and spx_yoy is not None else None,
             debit_per_spx=100 * debit / px / base if px is not None and base is not None else None,
             baa_spread=baa_map.get(month), hot=hot, rollover=rollover,
             regime="Rollover" if rollover else "Hot" if hot else None if yoy is None else "Expanding" if yoy >= 0 else "Contracting",
@@ -116,5 +128,5 @@ def summary(rows: list[Month]) -> dict[str, object]:
 
 
 def compute() -> dict[str, object]:
-    rows = derive(parse_finra(fetch_finra()), fetch_spx(), fetch_baa())
+    rows = derive(parse_finra(fetch_finra()), fetch_spx(), fetch_baa(), fetch_qqq())
     return {"rows": rows, **summary(rows)}
