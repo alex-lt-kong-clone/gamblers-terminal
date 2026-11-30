@@ -208,7 +208,7 @@ def test_dashboard_and_api_data(
     page = c.get("/margin-debt/")
     assert page.status_code == 200 and _months(core.MIN_ROWS)[-1] in page.text
     assert 'id="range-start"' in page.text and 'id="range-end"' in page.text and 'id="rows-body"' in page.text
-    assert 'id="spread-chart"' in page.text
+    assert 'id="spread-chart"' in page.text and "kpi-grid" not in page.text
 
     api = c.get("/margin-debt/api/data")
     assert api.status_code == 200

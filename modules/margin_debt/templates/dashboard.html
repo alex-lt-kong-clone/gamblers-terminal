@@ -13,11 +13,6 @@
 .ts { color: var(--muted); font-size: 12px; margin: 10px 2px; font-variant-numeric: tabular-nums; }
 .notes { color: var(--muted); font-size: 11px; margin: 12px 2px 0; line-height: 1.6; }
 .warn { color: var(--yellow); }
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
-.kpi { background: var(--panel); border: 1px solid var(--border); padding: 10px 12px; }
-.kpi .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
-.kpi .val { font-size: 1.15rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.tag { display: inline-block; font-size: 10px; padding: 1px 5px; margin-left: 6px; border: 1px solid var(--amber); color: var(--amber); vertical-align: middle; }
 .charts { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 14px 0; }
 .chart-box { background: var(--panel); border: 1px solid var(--border); padding: 12px; height: 280px; }
 .range-bar { background: var(--panel); border: 1px solid var(--border); padding: 8px 12px; }
@@ -31,7 +26,6 @@
 .range-track input[type=range]::-webkit-slider-thumb { pointer-events: auto; appearance: none; -webkit-appearance: none; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); cursor: ew-resize; }
 .range-track input[type=range]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); border-radius: 0; cursor: ew-resize; }
 td:nth-child(n+2):nth-child(-n+9), th:nth-child(n+2):nth-child(-n+9) { text-align: right; }
-.hot { color: var(--amber); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -54,17 +48,6 @@ td:nth-child(n+2):nth-child(-n+9), th:nth-child(n+2):nth-child(-n+9) { text-alig
   {% endif %}
 
   {% if latest %}
-  <div class="kpi-grid">
-    <div class="kpi"><div class="label">Margin Debt</div><div class="val">${{ "{:,.1f}".format(latest.debit / 1000) }}bn{% if record %}<span class="tag">RECORD</span>{% endif %}</div></div>
-    <div class="kpi"><div class="label">Debit YoY</div><div class="val {{ 'up' if latest.debit_yoy is not none and latest.debit_yoy >= 0 else 'down' }}">{% if latest.debit_yoy is not none %}{{ "{:+.1%}".format(latest.debit_yoy) }}{% else %}n/a{% endif %}</div></div>
-    <div class="kpi"><div class="label">S&amp;P 500 YoY</div><div class="val {{ 'up' if latest.spx_yoy is not none and latest.spx_yoy >= 0 else 'down' }}">{% if latest.spx_yoy is not none %}{{ "{:+.1%}".format(latest.spx_yoy) }}{% else %}n/a{% endif %}</div></div>
-    <div class="kpi"><div class="label">Net Credit</div><div class="val {{ 'up' if latest.net_credit >= 0 else 'down' }}">${{ "{:+,.1f}".format(latest.net_credit / 1000) }}bn</div></div>
-    <div class="kpi"><div class="label">Debit / SPX (idx)</div><div class="val">{% if latest.debit_per_spx is not none %}{{ "{:.1f}".format(latest.debit_per_spx) }}{% else %}n/a{% endif %}</div></div>
-    {% if rollover_at is not none %}
-    <div class="kpi"><div class="label">Rollover Armed</div><div class="val hot">&le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn</div></div>
-    {% endif %}
-  </div>
-
   <div class="charts">
     <div class="range-bar">
       <div class="range-head">
