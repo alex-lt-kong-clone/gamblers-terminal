@@ -1,4 +1,4 @@
-"""Fetch, parse, and derive FINRA margin debt and S&P 500 leverage metrics."""
+"""Fetch, parse, and derive FINRA margin debt, S&P 500, Nasdaq-100, and Baa–10Y metrics."""
 
 import csv
 import io
@@ -20,9 +20,10 @@ HEADER = (
     "Free Credit Balances in Customers' Cash Accounts", "Free Credit Balances in Customers' Securities Margin Accounts",
 )
 Month = TypedDict("Month", {
-    "month": str, "debit": float, "credit": float, "net_credit": float, "debit_yoy": float | None, "spx": float | None,
+    "month": str, "debit": float, "net_credit": float, "debit_yoy": float | None, "spx": float | None,
     "spx_yoy": float | None, "ndx": float | None, "ndx_yoy": float | None, "debit_per_spx_yoy": float | None,
-    "debit_per_spx": float | None, "baa_spread": float | None, "hot": bool, "rollover": bool, "regime": str | None,
+    "debit_per_ndx_yoy": float | None, "debit_per_spx": float | None, "baa_spread": float | None, "hot": bool,
+    "regime": str | None,
 })
 
 
@@ -50,20 +51,12 @@ def parse_finra(data: bytes) -> list[tuple[str, float, float]]:
     return parsed
 
 
-def _fetch_closes(ticker: str) -> dict[str, float]:
+def fetch_closes(ticker: str) -> dict[str, float]:
     closes = yf.Ticker(ticker).history(period="max", interval="1mo")["Close"]
     out = {ts.strftime("%Y-%m"): float(c) for ts, c in closes.items() if 0 < c < float("inf")}
     if not out:
         raise ValueError(f"no valid {ticker} closes returned")
     return out
-
-
-def fetch_spx() -> dict[str, float]:
-    return _fetch_closes(config.SPX_TICKER)
-
-
-def fetch_ndx() -> dict[str, float]:
-    return _fetch_closes(config.NDX_TICKER)
 
 
 def fetch_baa() -> dict[str, float]:
@@ -87,16 +80,14 @@ def fetch_baa() -> dict[str, float]:
 def derive(
     finra: list[tuple[str, float, float]],
     spx: dict[str, float],
-    baa: dict[str, float] | None = None,
-    ndx: dict[str, float] | None = None,
+    baa: dict[str, float],
+    ndx: dict[str, float],
 ) -> list[Month]:
     out: list[Month] = []
     record = 0.0
     base: float | None = None
-    baa_map = baa or {}
-    ndx_map = ndx or {}
     for month, debit, credit in finra:
-        record, px, npx = max(record, debit), spx.get(month), ndx_map.get(month)
+        record, px, npx = max(record, debit), spx.get(month), ndx.get(month)
         ago = out[-12] if len(out) >= 12 else None
         ago_px, ago_npx, yoy = (ago["spx"], ago["ndx"], debit / ago["debit"] - 1) if ago else (None, None, None)
         spx_yoy = px / ago_px - 1 if px is not None and ago_px is not None else None
@@ -107,11 +98,12 @@ def derive(
         high = max([r["debit"] for r in out[-11:]] + [debit])
         rollover = debit <= (1 - config.ROLLOVER_DROP) * high and any(r["hot"] for r in out[-12:])
         out.append(Month(
-            month=month, debit=debit, credit=credit, net_credit=credit - debit, debit_yoy=yoy, spx=px,
+            month=month, debit=debit, net_credit=credit - debit, debit_yoy=yoy, spx=px,
             spx_yoy=spx_yoy, ndx=npx, ndx_yoy=ndx_yoy,
             debit_per_spx_yoy=(1 + yoy) / (1 + spx_yoy) - 1 if yoy is not None and spx_yoy is not None else None,
+            debit_per_ndx_yoy=(1 + yoy) / (1 + ndx_yoy) - 1 if yoy is not None and ndx_yoy is not None else None,
             debit_per_spx=100 * debit / px / base if px is not None and base is not None else None,
-            baa_spread=baa_map.get(month), hot=hot, rollover=rollover,
+            baa_spread=baa.get(month), hot=hot,
             regime="Rollover" if rollover else "Hot" if hot else None if yoy is None else "Expanding" if yoy >= 0 else "Contracting",
         ))
     return out
@@ -122,11 +114,10 @@ def summary(rows: list[Month]) -> dict[str, object]:
     return {
         "as_of": latest["month"],
         "latest": latest,
-        "record": latest["debit"] == max(r["debit"] for r in rows),
         "rollover_at": (1 - config.ROLLOVER_DROP) * max(r["debit"] for r in rows[-11:]) if armed else None,
     }
 
 
 def compute() -> dict[str, object]:
-    rows = derive(parse_finra(fetch_finra()), fetch_spx(), fetch_baa(), fetch_ndx())
+    rows = derive(parse_finra(fetch_finra()), fetch_closes(config.SPX_TICKER), fetch_baa(), fetch_closes(config.NDX_TICKER))
     return {"rows": rows, **summary(rows)}

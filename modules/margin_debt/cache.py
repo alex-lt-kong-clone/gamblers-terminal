@@ -18,7 +18,6 @@ _state: dict[str, object] = {
     "as_of": None,
     "rows": [],
     "latest": None,
-    "record": False,
     "rollover_at": None,
     "stale": False,
     "last_error": None,
