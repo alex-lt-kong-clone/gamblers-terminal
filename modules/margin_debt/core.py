@@ -21,7 +21,7 @@ HEADER = (
 )
 Month = TypedDict("Month", {
     "month": str, "debit": float, "credit": float, "net_credit": float, "debit_yoy": float | None, "spx": float | None,
-    "spx_yoy": float | None, "ndx": float | None, "ndx_yoy": float | None, "yoy_gap": float | None,
+    "spx_yoy": float | None, "ndx": float | None, "ndx_yoy": float | None, "debit_per_spx_yoy": float | None,
     "debit_per_spx": float | None, "baa_spread": float | None, "hot": bool, "rollover": bool, "regime": str | None,
 })
 
@@ -109,7 +109,7 @@ def derive(
         out.append(Month(
             month=month, debit=debit, credit=credit, net_credit=credit - debit, debit_yoy=yoy, spx=px,
             spx_yoy=spx_yoy, ndx=npx, ndx_yoy=ndx_yoy,
-            yoy_gap=yoy - spx_yoy if yoy is not None and spx_yoy is not None else None,
+            debit_per_spx_yoy=(1 + yoy) / (1 + spx_yoy) - 1 if yoy is not None and spx_yoy is not None else None,
             debit_per_spx=100 * debit / px / base if px is not None and base is not None else None,
             baa_spread=baa_map.get(month), hot=hot, rollover=rollover,
             regime="Rollover" if rollover else "Hot" if hot else None if yoy is None else "Expanding" if yoy >= 0 else "Contracting",
