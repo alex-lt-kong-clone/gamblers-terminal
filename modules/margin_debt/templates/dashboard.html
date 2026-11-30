@@ -18,6 +18,7 @@
 .range-bar { background: var(--panel); border: 1px solid var(--border); padding: 8px 12px; }
 .range-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .range-btns { display: flex; gap: 6px; }
+.range-btns button.active { background: var(--amber); color: #000; border-color: var(--amber); }
 .range-track { position: relative; height: 22px; }
 .range-track::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; background: var(--border); }
 .range-fill { position: absolute; top: 9px; height: 4px; background: var(--amber); pointer-events: none; }
@@ -53,6 +54,7 @@ td:nth-child(n+2):nth-child(-n+9), th:nth-child(n+2):nth-child(-n+9) { text-alig
       <div class="range-head">
         <span id="range-label"></span>
         <div class="range-btns">
+          <button type="button" id="scale-toggle" class="active" aria-pressed="true" title="Toggle logarithmic / linear scale">Log</button>
           <button type="button" id="range-5y">5Y</button>
           <button type="button" id="range-10y">10Y</button>
           <button type="button" id="range-20y">20Y</button>
@@ -114,7 +116,42 @@ if (ROWS.length) {
   const pct = (sub, k) => sub.map(r => r[k] === null ? null : r[k] * 100);
   const fmtNum = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const fmtPct = v => v === null ? 'n/a' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-  let debtChart = null, yoyChart = null, spreadChart = null, hoverIdx = null;
+  let debtChart = null, yoyChart = null, spreadChart = null, hoverIdx = null, isLog = true;
+  const scaleBtn = $('scale-toggle');
+  function logTicks(axis) {
+    const { min, max } = axis;
+    if (!(min > 0 && max > min)) return;
+    const ratio = max / min;
+    const steps = ratio > 20 ? [1, 2, 5] : ratio > 4 ? [1, 2, 3, 5, 7] : [1, 1.5, 2, 3, 4, 5, 6, 8];
+    const out = [];
+    for (let p = Math.floor(Math.log10(min)); p <= Math.ceil(Math.log10(max)); p++) {
+      const base = 10 ** p;
+      for (const s of steps) {
+        const v = +(s * base).toPrecision(6);
+        if (v >= min && v <= max) out.push({ value: v });
+      }
+    }
+    if (out.length >= 2) axis.ticks = out;
+  }
+  function syncDebtScales(dSeries, sSeries) {
+    const scales = debtChart.options.scales;
+    scales.y.type = scales.y1.type = isLog ? 'logarithmic' : 'linear';
+    scales.y.afterBuildTicks = scales.y1.afterBuildTicks = isLog ? logTicks : undefined;
+    scales.y.min = scales.y.max = scales.y1.min = scales.y1.max = undefined;
+    if (!isLog) return;
+    const pos = arr => arr.filter(v => v !== null && v > 0);
+    const d = pos(dSeries), s = pos(sSeries);
+    if (!d.length) return;
+    const dMin = Math.min(...d), dMax = Math.max(...d);
+    const sMin = s.length ? Math.min(...s) : 0, sMax = s.length ? Math.max(...s) : 0;
+    const span = Math.max(dMax / dMin, s.length ? sMax / sMin : 1, 1.2) * 1.15;
+    const half = Math.sqrt(span), dMid = Math.sqrt(dMin * dMax);
+    scales.y.min = dMid / half; scales.y.max = dMid * half;
+    if (s.length) {
+      const sMid = Math.sqrt(sMin * sMax);
+      scales.y1.min = sMid / half; scales.y1.max = sMid * half;
+    }
+  }
   function syncHover(src, idx) {
     if (idx === hoverIdx) return;
     hoverIdx = idx;
@@ -167,10 +204,14 @@ if (ROWS.length) {
         },
       });
     };
+    const debtTicks = { ...ticks, callback: v => Number(v).toLocaleString('en-US') };
     debtChart = chart('debt-chart', [
       line('Margin Debt ($bn)', '#f59e0b', { yAxisID: 'y' }),
       line('S&P 500', '#38bdf8', { yAxisID: 'y1' }),
-    ], { y: { position: 'left', ticks, grid, afterFit: pinY }, y1: { position: 'right', ticks, grid: { drawOnChartArea: false }, afterFit: pinY } });
+    ], {
+      y: { type: 'logarithmic', position: 'left', ticks: debtTicks, grid, afterFit: pinY, afterBuildTicks: logTicks },
+      y1: { type: 'logarithmic', position: 'right', ticks: debtTicks, grid: { drawOnChartArea: false }, afterFit: pinY, afterBuildTicks: logTicks },
+    });
     const blankRight = { display: true, position: 'right', grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: pinY };
     yoyChart = chart('yoy-chart', [
       line('Debit YoY (%)', '#f59e0b'),
@@ -193,7 +234,9 @@ if (ROWS.length) {
     labelEl.textContent = `${sub[0].month} – ${sub[sub.length - 1].month} (${sub.length} months)`;
     if (debtChart && yoyChart && spreadChart) {
       const labels = sub.map(r => r.month);
-      setData(debtChart, labels, [sub.map(r => r.debit / 1000), sub.map(r => r.spx)]);
+      const dSeries = sub.map(r => r.debit / 1000), sSeries = sub.map(r => r.spx);
+      syncDebtScales(dSeries, sSeries);
+      setData(debtChart, labels, [dSeries, sSeries]);
       setData(yoyChart, labels, [pct(sub, 'debit_yoy'), pct(sub, 'spx_yoy'), pct(sub, 'yoy_gap'), sub.map(() => HOT)]);
       setData(spreadChart, labels, [sub.map(r => r.baa_spread)]);
     }
@@ -215,6 +258,13 @@ if (ROWS.length) {
   }
   startEl.oninput = () => { startEl.style.zIndex = 2; endEl.style.zIndex = 1; applyRange(Math.min(+startEl.value, +endEl.value - gap), +endEl.value); };
   endEl.oninput = () => { endEl.style.zIndex = 2; startEl.style.zIndex = 1; applyRange(+startEl.value, Math.max(+endEl.value, +startEl.value + gap)); };
+  scaleBtn.onclick = () => {
+    isLog = !isLog;
+    scaleBtn.textContent = isLog ? 'Log' : 'Lin';
+    scaleBtn.classList.toggle('active', isLog);
+    scaleBtn.setAttribute('aria-pressed', String(isLog));
+    applyRange(+startEl.value, +endEl.value);
+  };
   const defaultStart = Math.max(0, ROWS.length - 120);
   $('range-5y').onclick = () => applyRange(Math.max(0, ROWS.length - 60), maxIdx);
   $('range-10y').onclick = () => applyRange(defaultStart, maxIdx);
