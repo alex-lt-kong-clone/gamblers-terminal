@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Margin Debt</title>
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="/static/terminal.css">
+<script src="/static/chart.umd.js"></script>
+<style>
+.term { max-width: 1040px; }
+.header-actions { display: flex; align-items: center; gap: 12px; }
+.ts { color: var(--muted); font-size: 12px; margin: 10px 2px; font-variant-numeric: tabular-nums; }
+.notes { color: var(--muted); font-size: 11px; margin: 12px 2px 0; line-height: 1.6; }
+.warn { color: var(--yellow); }
+.charts { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 14px 0; }
+.chart-box { background: var(--panel); border: 1px solid var(--border); padding: 12px; height: 280px; }
+.range-bar { background: var(--panel); border: 1px solid var(--border); padding: 8px 12px; }
+.range-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.range-btns { display: flex; gap: 6px; }
+.range-btns button.active { background: var(--amber); color: #000; border-color: var(--amber); }
+.range-track { position: relative; height: 22px; }
+.range-track::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; background: var(--border); }
+.range-fill { position: absolute; top: 9px; height: 4px; background: var(--amber); pointer-events: none; }
+.range-track input[type=range] { position: absolute; inset: 0; width: 100%; margin: 0; background: none; border: 0; padding: 0; pointer-events: none; appearance: none; -webkit-appearance: none; }
+.range-track input[type=range]::-webkit-slider-thumb { pointer-events: auto; appearance: none; -webkit-appearance: none; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); cursor: ew-resize; }
+.range-track input[type=range]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); border-radius: 0; cursor: ew-resize; }
+td:nth-child(n+2):nth-child(-n+12), th:nth-child(n+2):nth-child(-n+12) { text-align: right; }
+</style>
+</head>
+<body>
+<div class="term">
+  <header class="term-header">
+    <div class="brand">🏦 MARGIN DEBT</div>
+    <div class="header-actions">
+      <button id="refresh-btn" onclick="refresh()">Refresh</button>
+      <a class="nav-link" href="/">← Terminal</a>
+    </div>
+  </header>
+
+  <div class="term-subbar">FINRA Customer Margin Balances vs. S&amp;P 500 &amp; Nasdaq-100</div>
+
+  <p class="ts">
+  {% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% if rollover_at is not none and latest %} · <b class="amber">ROLLOVER{{ '' if latest.regime == 'Rollover' else ' ARMED' }}: next print &le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn ({{ "{:+.1%}".format(rollover_at / latest.debit - 1).replace("-", "−") }})</b>{% endif %}{% else %}No data yet. Click Refresh.{% endif %}
+  </p>
+  {% if stale or last_error %}
+  <p class="notes warn">&#9888; Data may be stale{% if last_error %} &mdash; {{ last_error }}{% endif %}.</p>
+  {% endif %}
+
+  {% if latest %}
+  <div class="charts">
+    <div class="range-bar">
+      <div class="range-head">
+        <span id="range-label"></span>
+        <div class="range-btns">
+          <button type="button" id="scale-toggle" class="active" aria-pressed="true" title="Toggle logarithmic / linear scale">Log</button>
+          <button type="button" id="range-5y">5Y</button>
+          <button type="button" id="range-10y">10Y</button>
+          <button type="button" id="range-20y">20Y</button>
+          <button type="button" id="range-all">All</button>
+        </div>
+      </div>
+      <div class="range-track">
+        <div class="range-fill" id="range-fill"></div>
+        <input type="range" id="range-start" aria-label="Start month">
+        <input type="range" id="range-end" aria-label="End month">
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="debt-chart"></canvas></div>
+    <div class="chart-box"><canvas id="yoy-chart"></canvas></div>
+    <div class="chart-box"><canvas id="spread-chart"></canvas></div>
+  </div>
+
+  <table>
+  <thead>
+    <tr><th>Month</th><th>Debit ($bn)</th><th>Debit YoY</th><th>S&amp;P 500</th><th>S&amp;P YoY</th><th>Nasdaq-100</th><th>NDX YoY</th><th>Debit/SPX YoY</th><th>Debit/NDX YoY</th><th>Net Credit ($bn)</th><th>Debit/SPX</th><th>Baa–10Y</th><th>Regime</th></tr>
+  </thead>
+  <tbody id="rows-body"></tbody>
+  </table>
+  {% endif %}
+
+  <p class="notes">
+    Source: <a href="https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics" target="_blank" rel="noopener">FINRA Margin Statistics</a> (monthly, published in the third week of the next month), S&amp;P 500 and Nasdaq-100 monthly closes via Yahoo Finance, and <a href="https://fred.stlouisfed.org/series/BAA10YM" target="_blank" rel="noopener">Moody's Baa–10Y Spread (FRED BAA10YM)</a>.
+    Some firms changed their calculation methods after FINRA's April 2021 FAQ, so readings across 2021 are not fully comparable.
+  </p>
+</div>
+
+<footer class="term-status">
+  <span class="k">FN</span> <span class="muted">MARGIN-DEBT</span>
+  <span class="spacer"></span>
+  <span class="muted">GAMBLER'S TERMINAL</span>
+</footer>
+
+<script>
+const API_BASE = "{{ api_base }}";
+const ROWS = {{ rows|tojson }};
+const HOT = {{ hot_yoy * 100 }};
+async function refresh() {
+  const btn = document.getElementById('refresh-btn');
+  btn.disabled = true; btn.textContent = 'Refreshing…';
+  try { await fetch(API_BASE + '/refresh', {method: 'POST'}); location.reload(); }
+  finally { btn.disabled = false; btn.textContent = 'Refresh'; }
+}
+const tsEl = document.getElementById('ts');
+if (tsEl) {
+  const d = new Date(tsEl.dataset.ts), o = -d.getTimezoneOffset(), a = Math.abs(o), p = n => String(n).padStart(2, '0');
+  tsEl.textContent = new Date(d.getTime() + o * 6e4).toISOString().slice(0, 19) + (o >= 0 ? '+' : '-') + p(Math.floor(a / 60)) + ':' + p(a % 60);
+}
+if (ROWS.length) {
+  const $ = id => document.getElementById(id), maxIdx = ROWS.length - 1, gap = maxIdx ? 1 : 0;
+  const startEl = $('range-start'), endEl = $('range-end'), fillEl = $('range-fill'), labelEl = $('range-label'), tbody = $('rows-body'), scaleBtn = $('scale-toggle');
+  startEl.min = endEl.min = 0; startEl.max = endEl.max = maxIdx;
+  const na = (v, fn) => v === null ? 'n/a' : fn(v);
+  const fmtNum = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const fmtPct = v => na(v, x => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`);
+  const mk = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  let debtChart = null, yoyChart = null, spreadChart = null, charts = [], hoverIdx = null, isLog = true;
+  function logTicks(axis) {
+    const { min, max } = axis;
+    if (!(min > 0 && max > min)) return;
+    const steps = max / min > 20 ? [1, 2, 5] : max / min > 4 ? [1, 2, 3, 5, 7] : [1, 1.5, 2, 3, 4, 5, 6, 8], out = [];
+    for (let p = Math.floor(Math.log10(min)); p <= Math.ceil(Math.log10(max)); p++)
+      for (const s of steps) {
+        const v = +(s * 10 ** p).toPrecision(6);
+        if (v >= min && v <= max) out.push({ value: v });
+      }
+    if (out.length >= 2) axis.ticks = out;
+  }
+  function syncDebtScales(series) {
+    const scales = debtChart.options.scales, ids = ['y', 'y1', 'y2'];
+    const bases = series.map(a => a.find(v => v > 0));
+    const rels = series.flatMap((a, i) => bases[i] ? a.filter(v => v > 0).map(v => v / bases[i]) : []);
+    const lo = Math.min(...rels), hi = Math.max(...rels);
+    const pad = isLog ? Math.max(hi / lo, 1.2) ** 0.06 : Math.max((hi - lo) * 0.06, 0.05);
+    const [minM, maxM] = isLog ? [lo / pad, hi * pad] : [Math.max(0, lo - pad), hi + pad];
+    ids.forEach((id, i) => Object.assign(scales[id], {
+      type: isLog ? 'logarithmic' : 'linear', afterBuildTicks: isLog ? logTicks : undefined,
+      min: rels.length && bases[i] ? bases[i] * minM : undefined,
+      max: rels.length && bases[i] ? bases[i] * maxM : undefined,
+    }));
+  }
+  function syncHover(src, idx) {
+    if (idx === hoverIdx) return;
+    hoverIdx = idx;
+    for (const c of charts) {
+      if (c === src) continue;
+      const active = idx === null ? [] : c.data.datasets.map((_, di) => ({ datasetIndex: di, index: idx })).filter(el => c.isDatasetVisible(el.datasetIndex));
+      const pos = idx === null ? { x: 0, y: 0 } : { x: c.scales.x.getPixelForValue(idx), y: (c.chartArea.top + c.chartArea.bottom) / 2 };
+      c.setActiveElements(active);
+      c.tooltip.setActiveElements(active, pos);
+      c.update('none');
+    }
+  }
+  if (typeof Chart !== 'undefined') {
+    const grid = { color: 'rgba(255,255,255,0.08)' }, ticks = { color: '#9ca3af', maxTicksLimit: 12 };
+    const pinW = w => a => { a.width = w; }, pinY = pinW(60);
+    const dashLine = (ctx, x1, y1, x2, y2, color, dash) => {
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+    };
+    const guides = {
+      id: 'guides',
+      beforeDatasetsDraw(c) {
+        if (c !== yoyChart) return;
+        const { ctx, chartArea: a, scales: { y } } = c, y0 = y.getPixelForValue(0);
+        if (y0 >= a.top && y0 <= a.bottom) dashLine(ctx, a.left, y0, a.right, y0, 'rgba(215,221,228,0.45)', [4, 4]);
+      },
+      afterDatasetsDraw(c) {
+        if (hoverIdx === null || hoverIdx >= c.data.labels.length) return;
+        const { ctx, chartArea: a, scales: { x } } = c, px = x.getPixelForValue(hoverIdx);
+        dashLine(ctx, px, a.top, px, a.bottom, 'rgba(255,158,27,0.6)', [3, 3]);
+      },
+    };
+    const line = (label, borderColor, extra) => ({ label, data: [], borderColor, pointRadius: 0, borderWidth: 1.5, ...extra });
+    const chart = (id, datasets, scales) => {
+      const el = $(id);
+      el.addEventListener('mouseleave', () => syncHover(null, null));
+      return new Chart(el, {
+        type: 'line', data: { labels: [], datasets }, plugins: [guides],
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          onHover: (_e, els, c) => syncHover(c, els.length ? els[0].index : null),
+          plugins: { legend: { labels: { color: '#d1d5db' } } }, scales: { x: { ticks, grid }, ...scales },
+        },
+      });
+    };
+    const debtScale = (position, color, drawGrid = false) => ({
+      type: 'logarithmic', position, afterFit: pinY, afterBuildTicks: logTicks,
+      grid: drawGrid ? grid : { drawOnChartArea: false },
+      ticks: { ...ticks, color, includeBounds: false, callback: v => Number(v).toLocaleString('en-US') },
+    });
+    debtChart = chart('debt-chart', [
+      line('Margin Debt ($bn)', '#f59e0b', { yAxisID: 'y' }),
+      line('S&P 500', '#38bdf8', { yAxisID: 'y1' }),
+      line('Nasdaq-100', '#f472b6', { yAxisID: 'y2' }),
+    ], { y: debtScale('left', '#f59e0b', true), y1: debtScale('right', '#38bdf8'), y2: debtScale('right', '#f472b6') });
+    const singleScales = { y: { ticks, grid, afterFit: pinY }, y1: { display: true, position: 'right', grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: pinW(120) } };
+    yoyChart = chart('yoy-chart', [
+      line('Debit YoY (%)', '#f59e0b'), line('S&P 500 YoY (%)', '#38bdf8'), line('Nasdaq-100 YoY (%)', '#f472b6'),
+      line('Debit/SPX YoY (%)', '#2ecc71'), line('Debit/NDX YoY (%)', '#2dd4bf'),
+      line(`+${HOT}% Hot`, 'rgba(239,68,68,0.6)', { borderDash: [5, 5], borderWidth: 1 }),
+    ], singleScales);
+    spreadChart = chart('spread-chart', [line('Baa–10Y Spread (%)', '#c084fc')], singleScales);
+    charts = [debtChart, yoyChart, spreadChart];
+    document.addEventListener('touchstart', e => { if (!charts.some(c => c.canvas.contains(e.target))) syncHover(null, null); }, { passive: true });
+  }
+  const setData = (c, labels, series) => { c.data.labels = labels; series.forEach((d, i) => { c.data.datasets[i].data = d; }); c.update('none'); };
+  function applyRange(lo, hi) {
+    syncHover(null, null);
+    startEl.value = lo; endEl.value = hi;
+    const span = maxIdx || 1, sub = ROWS.slice(lo, hi + 1);
+    fillEl.style.left = `${(lo / span) * 100}%`;
+    fillEl.style.width = `${((hi - lo) / span) * 100}%`;
+    labelEl.textContent = `${sub[0].month} – ${sub[sub.length - 1].month} (${sub.length} months)`;
+    if (charts.length) {
+      const labels = sub.map(r => r.month);
+      const debtSeries = [sub.map(r => r.debit / 1000), sub.map(r => r.spx), sub.map(r => r.ndx)];
+      syncDebtScales(debtSeries);
+      setData(debtChart, labels, debtSeries);
+      setData(yoyChart, labels, [...['debit_yoy', 'spx_yoy', 'ndx_yoy', 'debit_per_spx_yoy', 'debit_per_ndx_yoy'].map(k => sub.map(r => r[k] === null ? null : r[k] * 100)), sub.map(() => HOT)]);
+      setData(spreadChart, labels, [sub.map(r => r.baa_spread)]);
+    }
+    tbody.replaceChildren(...sub.slice().reverse().map(r => {
+      const tr = document.createElement('tr');
+      const cells = [
+        r.month, `$${fmtNum(r.debit / 1000)}`, fmtPct(r.debit_yoy), na(r.spx, fmtNum), fmtPct(r.spx_yoy),
+        na(r.ndx, fmtNum), fmtPct(r.ndx_yoy), fmtPct(r.debit_per_spx_yoy), fmtPct(r.debit_per_ndx_yoy),
+        `$${r.net_credit >= 0 ? '+' : '-'}${fmtNum(Math.abs(r.net_credit) / 1000)}`,
+        na(r.debit_per_spx, x => x.toFixed(1)), na(r.baa_spread, x => `${x.toFixed(2)}%`), r.regime || 'n/a',
+      ];
+      cells.forEach((t, i) => { const td = mk('td', i ? t : ''); if (!i) td.appendChild(mk('code', t)); tr.appendChild(td); });
+      return tr;
+    }));
+  }
+  startEl.oninput = () => { startEl.style.zIndex = 2; endEl.style.zIndex = 1; applyRange(Math.min(+startEl.value, +endEl.value - gap), +endEl.value); };
+  endEl.oninput = () => { endEl.style.zIndex = 2; startEl.style.zIndex = 1; applyRange(+startEl.value, Math.max(+endEl.value, +startEl.value + gap)); };
+  scaleBtn.onclick = () => {
+    isLog = !isLog;
+    scaleBtn.textContent = isLog ? 'Log' : 'Lin';
+    scaleBtn.classList.toggle('active', isLog);
+    scaleBtn.setAttribute('aria-pressed', String(isLog));
+    applyRange(+startEl.value, +endEl.value);
+  };
+  for (const [id, n] of [['range-5y', 60], ['range-10y', 120], ['range-20y', 240], ['range-all', ROWS.length]])
+    $(id).onclick = () => applyRange(Math.max(0, ROWS.length - n), maxIdx);
+  applyRange(Math.max(0, ROWS.length - 120), maxIdx);
+}
+</script>
+</body>
+</html>
