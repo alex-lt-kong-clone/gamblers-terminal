@@ -1,12 +1,7 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Margin Debt</title>
-{% include "_favicon.html" %}
-<meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="/static/terminal.css">
+{% extends "base.html" %}
+{% set topbar_path = [("Margin Debt", None)] %}
+{% set status_fn = "MARGIN-DEBT" %}
+{% block head %}
 <script src="/static/chart.umd.js"></script>
 <style>
 .term { max-width: 1040px; }
@@ -26,17 +21,13 @@
 .range-track input[type=range]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); border-radius: 0; cursor: ew-resize; }
 td:nth-child(n+2):nth-child(-n+12), th:nth-child(n+2):nth-child(-n+12) { text-align: right; }
 </style>
-</head>
-<body>
-<div class="term">
-  {% set topbar_path = [("Margin Debt", None)] %}
-  {% include "_topbar.html" %}
-
+{% endblock %}
+{% block content %}
   <div class="term-subbar">FINRA Customer Margin Balances vs. S&amp;P 500 &amp; Nasdaq-100</div>
 
   <div class="page-bar">
     <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% if rollover_at is not none and latest %} · <b class="amber">ROLLOVER{{ '' if latest.regime == 'Rollover' else ' ARMED' }}: next print &le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn ({{ "{:+.1%}".format(rollover_at / latest.debit - 1).replace("-", "−") }})</b>{% endif %}{% else %}No data yet. Click Refresh.{% endif %}</p>
-    <button id="refresh-btn" onclick="refresh()">Refresh</button>
+    <div class="page-actions"><button id="refresh-btn" onclick="refresh()">Refresh</button></div>
   </div>
   {% if stale or last_error %}
   <p class="notes warn">&#9888; Data may be stale{% if last_error %} &mdash; {{ last_error }}{% endif %}.</p>
@@ -78,14 +69,8 @@ td:nth-child(n+2):nth-child(-n+12), th:nth-child(n+2):nth-child(-n+12) { text-al
     Source: <a href="https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics" target="_blank" rel="noopener">FINRA Margin Statistics</a> (monthly, published in the third week of the next month), S&amp;P 500 and Nasdaq-100 monthly closes via Yahoo Finance, and <a href="https://fred.stlouisfed.org/series/BAA10YM" target="_blank" rel="noopener">Moody's Baa–10Y Spread (FRED BAA10YM)</a>.
     Some firms changed their calculation methods after FINRA's April 2021 FAQ, so readings across 2021 are not fully comparable.
   </p>
-</div>
-
-<footer class="term-status">
-  <span class="k">FN</span> <span class="muted">MARGIN-DEBT</span>
-  <span class="spacer"></span>
-  <span class="muted">GAMBLER'S TERMINAL</span>
-</footer>
-
+{% endblock %}
+{% block scripts %}
 <script>
 const API_BASE = "{{ api_base }}";
 const ROWS = {{ rows|tojson }};
@@ -241,5 +226,4 @@ if (ROWS.length) {
   applyRange(Math.max(0, ROWS.length - 120), maxIdx);
 }
 </script>
-</body>
-</html>
+{% endblock %}

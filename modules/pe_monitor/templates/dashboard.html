@@ -1,12 +1,7 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>P/E Monitor</title>
-{% include "_favicon.html" %}
-<meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="/static/terminal.css">
+{% extends "base.html" %}
+{% set topbar_path = [("P/E Monitor", None)] %}
+{% set full_width = true %}
+{% block head %}
 <script src="{{ url_for('pe_monitor_static', path='ag-grid-community.min.js') }}"></script>
 <script src="/static/chart.umd.js"></script>
 <script src="{{ url_for('pe_monitor_static', path='grid-prefs.js') }}"></script>
@@ -150,10 +145,8 @@ canvas{width:100%!important;height:100%!important}
 .prov-pop a{color:var(--accent);text-decoration:none}
 .prov-pop a:hover{text-decoration:underline}
 </style>
-</head>
-<body>
-{% set topbar_path = [("P/E Monitor", None)] %}
-{% include "_topbar.html" %}
+{% endblock %}
+{% block content %}
 <div class="page-bar">
   <span class="ts" id="meta"></span>
   <div class="page-actions"><a class="nav-link" href="{{ delta_url }}">Δ Fwd P/E →</a><button id="refresh-btn" onclick="refresh()">Refresh now</button></div>
@@ -1006,5 +999,4 @@ function initPeFormulaPopover() {
   setInterval(() => gridApi?.refreshCells({columns: ["last_crawl_at"], force: true}), 30000);
 })();
 </script>
-</body>
-</html>
+{% endblock %}

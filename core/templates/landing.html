@@ -1,17 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gambler's Terminal</title>
-{% include "_favicon.html" %}
-<meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="/static/terminal.css">
-</head>
-<body>
-<div class="term">
-  {% include "_topbar.html" %}
-
+{% extends "base.html" %}
+{% block content %}
   <div class="term-subbar">Main Menu — Select a Function</div>
 
   <ul class="menu">
@@ -26,13 +14,11 @@
     <li class="empty">No modules found under modules/.</li>
   {% endfor %}
   </ul>
-</div>
-
+{% endblock %}
+{% block footer %}
 <footer class="term-status">
   <span class="k">DOCS</span> <a href="/docs">/docs</a> <a href="/redoc">/redoc</a>
   <span class="spacer"></span>
   <span class="muted">GAMBLER'S TERMINAL</span>
 </footer>
-
-</body>
-</html>
+{% endblock %}

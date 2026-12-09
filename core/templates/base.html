@@ -1,0 +1,33 @@
+{%- set app = request.scope.get("app") -%}{%- set s = app.state if app else {} -%}
+{%- set ic -%}<img class="brand-ic" src="/static/icon.svg" alt="" width="20" height="20">{%- endset -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ title|default(topbar_path[-1][0] if topbar_path else "Gambler's Terminal") }}</title>
+<link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+<link rel="alternate icon" href="/static/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="manifest" href="/static/manifest.webmanifest" crossorigin="use-credentials">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="/static/terminal.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+{% if not full_width %}<div class="term">{% endif %}
+<header class="term-header">
+  <nav class="brand" aria-label="Breadcrumb">
+    {%- if topbar_path %}<a href="/">{{ ic }}GAMBLER'S TERMINAL</a>{% for label, href in topbar_path %}<span class="sep" aria-hidden="true">/</span>{% if href %}<a href="{{ href }}">{{ label }}</a>{% else %}<h1 aria-current="page">{{ label }}</h1>{% endif %}{% endfor %}
+    {%- else %}<h1>{{ ic }}GAMBLER'S TERMINAL<span class="cursor" aria-hidden="true">▌</span></h1>{% endif -%}
+  </nav>
+  {%- if s.instance_label or s.git_commit %}
+  <div class="term-meta">{% if s.instance_label %}<span class="env-badge">{{ s.instance_label }}</span>{% endif %}{% if s.instance_label and s.git_commit %}<span class="sep" aria-hidden="true">·</span>{% endif %}{% if s.git_commit %}<code>{{ s.git_commit }}</code>{% endif %}</div>
+  {%- endif %}
+</header>
+{% block content %}{% endblock %}
+{% if not full_width %}</div>{% endif %}
+{% block footer %}{% if status_fn %}<footer class="term-status"><span class="k">FN</span> <span class="muted">{{ status_fn }}</span><span class="spacer"></span><span class="muted">GAMBLER'S TERMINAL</span></footer>{% endif %}{% endblock %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

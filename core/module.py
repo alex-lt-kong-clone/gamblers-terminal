@@ -35,9 +35,10 @@ class Module:
     scheduler: Callable[[], AbstractContextManager[None]] | None = None
 
 
-def make_templates(directory: Path | None = None) -> Jinja2Templates:
+def make_templates(module_file: str | None = None) -> Jinja2Templates:
     core = Path(__file__).resolve().parent / "templates"
-    return Jinja2Templates(directory=[directory, core] if directory else [core])
+    dirs = [Path(module_file).resolve().parent / "templates", core] if module_file else [core]
+    return Jinja2Templates(directory=dirs)
 
 
 @contextmanager
