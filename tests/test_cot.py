@@ -75,7 +75,7 @@ def test_parse_cftc_rejects_invalid_inputs(
         core.parse_cftc(mutator(_valid_payload()))
 
 
-@pytest.mark.parametrize("payload", [{"error": "bad"}, [{}] * 50000], ids=["non-list", "truncated"])
+@pytest.mark.parametrize("payload", [{"error": "bad"}, [{}] * core._LIMIT], ids=["non-list", "truncated"])
 def test_fetch_cftc_rejects_bad_or_truncated_payload(monkeypatch: pytest.MonkeyPatch, payload: object) -> None:
     monkeypatch.setattr(
         "modules.cot.core.requests.get",
