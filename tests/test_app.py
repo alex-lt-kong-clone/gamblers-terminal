@@ -123,7 +123,7 @@ def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.Mo
         ("/crypto-tracker/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Crypto Tracker"]),
         ("/margin-debt/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Margin Debt"]),
         ("/pe-monitor/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "P/E Monitor"]),
-        ("/pe-monitor/delta", ['<a href="/">GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', "Δ Forward P/E"]),
+        ("/pe-monitor/delta", ['<a href="/">GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', '<h1 aria-current="page">Δ Fwd P/E</h1>']),
     ]:
         html = c.get(url).text
         assert '<header class="term-header">' in html and '<span class="env-badge">us-prd1</span>' in html
