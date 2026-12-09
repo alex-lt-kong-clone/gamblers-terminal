@@ -13,33 +13,27 @@
 <link rel="stylesheet" href="/static/terminal.css">
 <style>
 .term { max-width: 760px; }
-.header-actions { display: flex; align-items: center; gap: 12px; }
 .holdings td:nth-child(n+2), .returns td:nth-child(n+2) { text-align: right; }
 .holdings td:first-child code { color: var(--cyan); }
 tfoot td { font-weight: 700; color: var(--amber); background: var(--panel-2); border-top: 1px solid var(--border-strong); }
 .returns td:first-child { color: var(--amber); font-weight: 700; }
 .grids { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 @media (max-width: 640px) { .grids { grid-template-columns: 1fr; } }
-.ts { color: var(--muted); font-size: 12px; margin: 10px 2px; font-variant-numeric: tabular-nums; }
 .notes { color: var(--muted); font-size: 11px; margin: 12px 2px 0; line-height: 1.6; }
 .warn { color: var(--yellow); }
 </style>
 </head>
 <body>
 <div class="term">
-  <header class="term-header">
-    <div class="brand">🪙 CRYPTO TRACKER</div>
-    <div class="header-actions">
-      <button id="refresh-btn" onclick="refresh()">Refresh</button>
-      <a class="nav-link" href="/">← Terminal</a>
-    </div>
-  </header>
+  {% set topbar_path = [("Crypto Tracker", None)] %}
+  {% include "_topbar.html" %}
 
   <div class="term-subbar">Multi-Asset Crypto Portfolio — TWR / MWR / CAGR</div>
 
-  <p class="ts">
-  {% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · prices as of {{ as_of }}{% endif %}{% else %}No data yet — first computation runs in the background.{% endif %}
-  </p>
+  <div class="page-bar">
+    <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · prices as of {{ as_of }}{% endif %}{% else %}No data yet — first computation runs in the background.{% endif %}</p>
+    <button id="refresh-btn" onclick="refresh()">Refresh</button>
+  </div>
   {% if last_error %}
   <p class="notes warn">&#9888; {{ last_error }}.</p>
   {% endif %}

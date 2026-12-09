@@ -119,6 +119,11 @@ def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.Mo
     c = TestClient(make_app(instance_label="us-prd1"))
     for url, needles in [
         ("/", ['<h1>GAMBLER\'S TERMINAL<span class="cursor"']),
+        ("/averaging-calc/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Pyramiding Calculator"]),
+        ("/crypto-tracker/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Crypto Tracker"]),
+        ("/margin-debt/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Margin Debt"]),
+        ("/pe-monitor/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "P/E Monitor"]),
+        ("/pe-monitor/delta", ['<a href="/">GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', "Δ Forward P/E"]),
     ]:
         html = c.get(url).text
         assert '<header class="term-header">' in html and '<span class="env-badge">us-prd1</span>' in html

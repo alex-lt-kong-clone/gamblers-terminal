@@ -13,9 +13,8 @@ from typing import Any, cast
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 
-from core.module import periodic_job
+from core.module import make_templates, periodic_job
 
 from . import config, scheduler, storage
 
@@ -23,7 +22,7 @@ SLUG = "pe-monitor"
 _HERE = Path(__file__).resolve().parent
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(_HERE / "templates"))
+templates = make_templates(_HERE / "templates")
 
 
 @lru_cache(maxsize=1)
