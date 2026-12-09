@@ -28,6 +28,7 @@ class HostConfig(BaseModel):
     auth_tokens: list[str] = []
     enable_schedulers: bool = True
     session_cookie: str = ""
+    instance_label: str = ""
 
 
 def config_source(path: str | None = None) -> str:

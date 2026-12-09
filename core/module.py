@@ -10,8 +10,10 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import APIRouter
+from fastapi.templating import Jinja2Templates
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +33,11 @@ class Module:
     # Background jobs. Skipped when the host runs with enable_schedulers=false,
     # so replicas still initialise but jobs run on exactly one instance.
     scheduler: Callable[[], AbstractContextManager[None]] | None = None
+
+
+def make_templates(directory: Path | None = None) -> Jinja2Templates:
+    core = Path(__file__).resolve().parent / "templates"
+    return Jinja2Templates(directory=[directory, core] if directory else [core])
 
 
 @contextmanager
