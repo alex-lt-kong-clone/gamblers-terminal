@@ -21,13 +21,20 @@ window.GT = (() => {
 
   function logTicks(axis) {
     const { min, max } = axis;
-    if (!(min > 0 && max > min)) return;
-    const steps = max / min > 20 ? [1, 2, 5] : max / min > 4 ? [1, 2, 3, 5, 7] : [1, 1.5, 2, 3, 4, 5, 6, 8], out = [];
+    if (!(min > 0 && Number.isFinite(max) && max > min)) return;
+    const steps = max / min > 20 ? [1, 2, 5] : max / min > 4 ? [1, 2, 3, 5, 7] : [1, 1.5, 2, 3, 4, 5, 6, 8];
+    let out = [];
     for (let p = Math.floor(Math.log10(min)); p <= Math.ceil(Math.log10(max)); p++)
       for (const s of steps) {
         const v = +(s * 10 ** p).toPrecision(6);
         if (v >= min && v <= max) out.push({ value: v });
       }
+    if (out.length < 2) {
+      out = [];
+      const raw = (max - min) / 4, mag = 10 ** Math.floor(Math.log10(raw));
+      const step = (raw / mag <= 1 ? 1 : raw / mag <= 2 ? 2 : raw / mag <= 5 ? 5 : 10) * mag;
+      for (let k = Math.ceil(min / step); k * step <= max; k++) out.push({ value: +(k * step).toPrecision(10) });
+    }
     if (out.length >= 2) axis.ticks = out;
   }
 
