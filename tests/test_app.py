@@ -36,6 +36,7 @@ def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
     assert c.get("/pe-monitor/static/grid-prefs.js").status_code == 200
     assert c.get("/pe-monitor/static/icon.svg").status_code == 404  # modules share the core favicon
     assert c.get("/favicon.ico").status_code == 200
+    assert c.get("/openapi.json", headers={"Accept-Encoding": "gzip"}).headers.get("content-encoding") == "gzip"
 
 
 def test_openapi_tags_and_dashboards_excluded(make_app: Callable[..., FastAPI]) -> None:

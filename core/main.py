@@ -17,6 +17,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from core import config as host_config
@@ -135,8 +136,9 @@ def build_app(config: host_config.HostConfig, modules: list[Module]) -> FastAPI:
     app.state.instance_label = config.instance_label.strip()
     app.state.git_commit = read_git_commit()
 
-    # Gate first, then SessionMiddleware last so it sits outermost and
+    # GZip innermost, then auth gate, then SessionMiddleware outermost so
     # request.session is populated before the gate reads it.
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
     app.middleware("http")(make_auth_gate(config.auth_tokens))
     app.add_middleware(SessionMiddleware, secret_key=config.secret_key, session_cookie=config.session_cookie or f"gt_session_{config.port}", max_age=SESSION_MAX_AGE)
 
