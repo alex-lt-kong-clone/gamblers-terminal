@@ -36,7 +36,7 @@ td:nth-child(n+2):nth-child(-n+12), th:nth-child(n+2):nth-child(-n+12) { text-al
 
   <div class="page-bar">
     <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% if rollover_at is not none and latest %} · <b class="amber">ROLLOVER{{ '' if latest.regime == 'Rollover' else ' ARMED' }}: next print &le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn ({{ "{:+.1%}".format(rollover_at / latest.debit - 1).replace("-", "−") }})</b>{% endif %}{% else %}No data yet. Click Refresh.{% endif %}</p>
-    <button id="refresh-btn" onclick="refresh()">Refresh</button>
+    <div class="page-actions"><button id="refresh-btn" onclick="refresh()">Refresh</button></div>
   </div>
   {% if stale or last_error %}
   <p class="notes warn">&#9888; Data may be stale{% if last_error %} &mdash; {{ last_error }}{% endif %}.</p>

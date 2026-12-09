@@ -33,7 +33,7 @@ tfoot td { font-weight: 700; color: var(--amber); background: var(--panel-2); bo
 
   <div class="page-bar">
     <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · prices as of {{ as_of }}{% endif %}{% else %}No data yet — first computation runs in the background.{% endif %}</p>
-    <button id="refresh-btn" onclick="refresh()">Refresh</button>
+    <div class="page-actions"><button id="refresh-btn" onclick="refresh()">Refresh</button></div>
   </div>
   {% if last_error %}
   <p class="notes warn">&#9888; {{ last_error }}.</p>
