@@ -5,6 +5,6 @@
     {%- else %}<h1>GAMBLER'S TERMINAL<span class="cursor" aria-hidden="true">▌</span></h1>{% endif -%}
   </nav>
   {%- if s.instance_label or s.git_commit %}
-  <div class="term-meta">{% if s.instance_label %}<span class="env-badge">{{ s.instance_label }}</span>{% endif %}{% if s.git_commit %}<code class="rev">{{ s.git_commit }}</code>{% endif %}</div>
+  <div class="term-meta">{% if s.instance_label %}<span class="env-badge">{{ s.instance_label }}</span>{% endif %}{% if s.instance_label and s.git_commit %}<span class="sep" aria-hidden="true">·</span>{% endif %}{% if s.git_commit %}<code class="rev">{{ s.git_commit }}</code>{% endif %}</div>
   {%- endif %}
 </header>
