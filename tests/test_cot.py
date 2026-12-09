@@ -75,13 +75,21 @@ def test_parse_cftc_rejects_invalid_inputs(
         core.parse_cftc(mutator(_valid_payload()))
 
 
-def test_fetch_cftc_validates_list_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("payload", [{"error": "bad"}, [{}] * 50000], ids=["non-list", "truncated"])
+def test_fetch_cftc_rejects_bad_or_truncated_payload(monkeypatch: pytest.MonkeyPatch, payload: object) -> None:
     monkeypatch.setattr(
         "modules.cot.core.requests.get",
-        lambda *_a, **_kw: SimpleNamespace(json=lambda: {"error": "bad"}, raise_for_status=lambda: None),
+        lambda *_a, **_kw: SimpleNamespace(json=lambda: payload, raise_for_status=lambda: None),
     )
-    with pytest.raises(ValueError, match="unexpected CFTC JSON"):
+    with pytest.raises(ValueError, match="CFTC JSON"):
         core.fetch_cftc()
+
+
+def test_compute_as_of_uses_earliest_market_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = _valid_payload(core.MIN_ROWS + 1)[:-1]  # nq lags es by 1 week
+    monkeypatch.setattr(core, "fetch_cftc", lambda: payload)
+    monkeypatch.setattr(core, "fetch_closes", lambda _t: {"2015-01-06": 2000.0})
+    assert core.compute()["as_of"] == _weeks(core.MIN_ROWS)[-1]
 
 
 def test_fetch_closes_drops_nan_inf_and_nonpositive(monkeypatch: pytest.MonkeyPatch) -> None:

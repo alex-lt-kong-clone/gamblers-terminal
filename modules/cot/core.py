@@ -46,15 +46,15 @@ def fetch_cftc() -> list[dict[str, object]]:
         params={
             "$select": _SELECT,
             "$where": f"cftc_contract_market_code in ({codes})",
-            "$order": "report_date_as_yyyy_mm_dd ASC",
+            "$order": "report_date_as_yyyy_mm_dd ASC, cftc_contract_market_code ASC",
             "$limit": "50000",
         },
         timeout=_HTTP_TIMEOUT,
     )
     resp.raise_for_status()
     data = resp.json()
-    if not isinstance(data, list):
-        raise ValueError("unexpected CFTC JSON payload")
+    if not isinstance(data, list) or len(data) >= 50000:
+        raise ValueError("unexpected or truncated CFTC JSON payload")
     return data
 
 
@@ -137,5 +137,5 @@ def compute() -> dict[str, object]:
     parsed = parse_cftc(fetch_cftc())
     markets = {c.key: derive(parsed[c.key], fetch_closes(c.ticker)) for c in config.CONTRACTS}
     latest = {key: rows[-1] for key, rows in markets.items()}
-    as_of = max(row["date"] for row in latest.values())
+    as_of = min(row["date"] for row in latest.values())
     return {"markets": markets, "latest": latest, "as_of": as_of}
