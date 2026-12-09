@@ -33,8 +33,6 @@ def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
     assert c.get("/pe-monitor/static/grid-prefs.js").status_code == 200
     assert c.get("/pe-monitor/static/icon.svg").status_code == 404  # modules share the core favicon
     assert c.get("/favicon.ico").status_code == 200
-    for url in ("/", "/averaging-calc/", "/crypto-tracker/", "/margin-debt/", "/pe-monitor/", "/pe-monitor/delta"):
-        assert '<link rel="icon" type="image/svg+xml" href="/static/icon.svg">' in c.get(url).text
 
 
 def test_openapi_tags_and_dashboards_excluded(make_app: Callable[..., FastAPI]) -> None:
@@ -121,20 +119,22 @@ def test_read_git_commit(tmp_path: Path, files: dict[str, str | bytes], want: st
 def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: "abc1234")
     c = TestClient(make_app(instance_label="us-prd1"))
-    home_ic = '<img class="brand-ic" src="/static/icon.svg" alt="" width="20" height="20">'
-    for url, needles in [
-        ("/", [f'<h1>{home_ic}GAMBLER\'S TERMINAL<span class="cursor"']),
-        ("/averaging-calc/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<h1 aria-current="page">Pyramiding Calculator</h1>']),
-        ("/crypto-tracker/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<h1 aria-current="page">Crypto Tracker</h1>']),
-        ("/margin-debt/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<h1 aria-current="page">Margin Debt</h1>']),
-        ("/pe-monitor/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<h1 aria-current="page">P/E Monitor</h1>']),
-        ("/pe-monitor/delta", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', '<h1 aria-current="page">Δ Fwd P/E</h1>']),
+    ic = '<img class="brand-ic" src="/static/icon.svg" alt="" width="20" height="20">'
+    home = f'<a href="/">{ic}GAMBLER\'S TERMINAL</a>'
+    for url, title in [
+        ("/", None), ("/averaging-calc/", "Pyramiding Calculator"), ("/crypto-tracker/", "Crypto Tracker"),
+        ("/margin-debt/", "Margin Debt"), ("/pe-monitor/", "P/E Monitor"), ("/pe-monitor/delta", "Δ Fwd P/E"),
     ]:
         html = c.get(url).text
+        assert '<link rel="icon" type="image/svg+xml" href="/static/icon.svg">' in html
         assert '<header class="term-header">' in html and '<span class="env-badge">us-prd1</span>' in html
-        assert '·</span><code>abc1234</code>' in html and all(n in html for n in needles)
-        if url == "/":
+        assert '·</span><code>abc1234</code>' in html
+        if title is None:
+            assert f'<h1>{ic}GAMBLER\'S TERMINAL<span class="cursor"' in html
             assert 'id="clock"' not in html and "setInterval(tick" not in html
+        else:
+            assert home in html and f'<h1 aria-current="page">{title}</h1>' in html
+    assert '<a href="/pe-monitor/">P/E Monitor</a>' in c.get("/pe-monitor/delta").text
     default_html = TestClient(make_app()).get("/").text
     assert "env-badge" not in default_html and '<div class="term-meta"><code>abc1234</code>' in default_html
     xss = TestClient(make_app(instance_label="<script>alert(1)</script>")).get("/").text
