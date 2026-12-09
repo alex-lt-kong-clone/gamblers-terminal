@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 
 import core.main as main
 import core.module as mod
-import modules.ai_ratios.cache as ai_cache
 import modules.crypto_tracker.cache as crypto_cache
 import modules.margin_debt.cache as margin_cache
 import modules.pe_monitor.scheduler as pe_sched
@@ -29,7 +28,6 @@ def _capture(store: list[T], fn: Callable[..., T]) -> Callable[..., T]:
 
 def test_lifespan_starts_and_stops_schedulers(make_app: Callable[..., FastAPI], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pe_sched, "snapshot_all", lambda *a, **k: None)
-    monkeypatch.setattr(ai_cache, "refresh", lambda: {})
     monkeypatch.setattr(crypto_cache, "refresh", lambda: {})
     monkeypatch.setattr(margin_cache, "refresh", lambda: {})
     threads: list[threading.Thread] = []
@@ -39,7 +37,6 @@ def test_lifespan_starts_and_stops_schedulers(make_app: Callable[..., FastAPI], 
         assert c.get("/").status_code == 200
     assert {t.name for t in threads} == {
         "periodic-pe_monitor",
-        "periodic-ai_ratios",
         "periodic-margin_debt",
         "periodic-crypto_tracker",
     }
