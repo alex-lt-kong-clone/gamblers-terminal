@@ -120,8 +120,8 @@ def test_derive_metrics_holiday_fallback_and_zscore(monkeypatch: pytest.MonkeyPa
     assert out[3]["lev_z"] == round(0.15 / (0.0125 ** 0.5), 3)
     # constant am_pct = 0.2 -> variance 0 -> z is None (no ZeroDivisionError / NaN)
     assert out[3]["am_z"] is None
-    # Regression: non-power-of-two window (156) with 0.07 must still return None, not ±1.000
-    assert core._zscore([0.07] * 156, 155, 156) is None
+    # Regression: float residue gives var > 0 for some constants (e.g. -0.0546); must be None, not ±1.0
+    assert core._zscore([-0.0546] * 156, 155, 156) is None
 
 
 @pytest.fixture
