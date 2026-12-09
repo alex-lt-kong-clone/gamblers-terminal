@@ -45,5 +45,5 @@ uv sync --locked --no-dev
 
 - run `pytest`
 ```bash
-uv sync --locked && uv run --no-sync pytest
+uv run --locked pytest
 ```
