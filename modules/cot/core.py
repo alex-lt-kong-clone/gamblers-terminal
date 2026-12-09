@@ -109,7 +109,7 @@ def _zscore(vals: list[float], idx: int, window: int) -> float | None:
     chunk = vals[idx - window + 1 : idx + 1]
     mean = sum(chunk) / window
     var = sum((x - mean) ** 2 for x in chunk) / window
-    return round((vals[idx] - mean) / math.sqrt(var), 3) if var > 0 else None
+    return round((vals[idx] - mean) / math.sqrt(var), 3) if min(chunk) < max(chunk) and var > 0 else None
 
 
 def derive(rows: list[tuple[str, int, int, int]], closes: dict[str, float]) -> list[Week]:
