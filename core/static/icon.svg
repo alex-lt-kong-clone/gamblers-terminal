@@ -1,18 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Gambler's Toolbox">
-  <rect width="512" height="512" fill="#0f172a"/>
-  <circle cx="256" cy="256" r="170" fill="#d11f2d"/>
-  <!-- rim spots: thick dashed white ring near the edge -->
-  <circle cx="256" cy="256" r="150" fill="none" stroke="#f8fafc" stroke-width="46"
-          stroke-dasharray="63 94" stroke-dashoffset="31.5"/>
-  <!-- cover the inner half so only the rim spots remain -->
-  <circle cx="256" cy="256" r="132" fill="#d11f2d"/>
-  <!-- inner ring -->
-  <circle cx="256" cy="256" r="122" fill="none" stroke="#f8fafc" stroke-width="9"/>
-  <!-- spade -->
-  <g fill="#f8fafc">
-    <polygon points="256,188 167,272 345,272"/>
-    <circle cx="214" cy="272" r="48"/>
-    <circle cx="298" cy="272" r="48"/>
-    <polygon points="244,300 268,300 290,344 222,344"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="76 56 360 360" role="img" aria-label="Gambler's Terminal">
+  <rect width="512" height="512" fill="#0a0d11"/>
+  <path d="M80 512C86 438 156 404 256 404S426 438 432 512Z" fill="#2b3440"/>
+  <path d="M214 404 256 456 298 404Z" fill="#f8fafc"/>
+  <path d="M242 410h28l-6 18 12 64-20 20-20-20 12-64z" fill="#2ecc71"/>
+  <rect x="228" y="352" width="56" height="60" fill="#e3ae85"/>
+  <circle cx="124" cy="252" r="26" fill="#f6c79c"/>
+  <circle cx="388" cy="252" r="26" fill="#f6c79c"/>
+  <circle cx="256" cy="240" r="134" fill="#f6c79c"/>
+  <path d="M124 198q-4 42 16 58l10-56zM388 198q4 42-16 58l-10-56z" fill="#4a2c17"/>
+  <path d="M116 206C116 112 180 68 256 68s140 44 140 138q-140-24-280 0z" fill="#ff9e1b"/>
+  <path d="M320 199q52-28 116-17-10 22-58 26-34 2-58-9z" fill="#c2780f"/>
+  <circle cx="256" cy="72" r="11" fill="#c2780f"/>
+  <path d="M180 222q26-16 52-2M280 220q26-14 52 2" fill="none" stroke="#4a2c17" stroke-width="10" stroke-linecap="round"/>
+  <ellipse cx="206" cy="258" rx="20" ry="28" fill="#0b0b0b"/>
+  <ellipse cx="306" cy="258" rx="20" ry="28" fill="#0b0b0b"/>
+  <circle cx="213" cy="247" r="7" fill="#fff"/>
+  <circle cx="313" cy="247" r="7" fill="#fff"/>
+  <circle cx="166" cy="306" r="20" fill="#ff7f6e" opacity=".45"/>
+  <circle cx="346" cy="306" r="20" fill="#ff7f6e" opacity=".45"/>
+  <path d="M194 304q62 14 124 0-6 68-62 70-56-2-62-70z" fill="#6b1616"/>
+  <path d="M198 307q58 13 116 0l-3 19q-55 10-110 0z" fill="#fff"/>
+  <ellipse cx="256" cy="358" rx="28" ry="12" fill="#e2574c"/>
 </svg>
