@@ -30,8 +30,11 @@ def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
     assert c.get("/static/icon-192.png").status_code == 200
     assert c.get("/static/chart.umd.js").status_code == 200
-    assert c.get("/pe-monitor/static/icon.svg").status_code == 200
+    assert c.get("/pe-monitor/static/grid-prefs.js").status_code == 200
+    assert c.get("/pe-monitor/static/icon.svg").status_code == 404  # modules share the core favicon
     assert c.get("/favicon.ico").status_code == 200
+    for url in ("/", "/averaging-calc/", "/crypto-tracker/", "/margin-debt/", "/pe-monitor/", "/pe-monitor/delta"):
+        assert '<link rel="icon" type="image/svg+xml" href="/static/icon.svg">' in c.get(url).text
 
 
 def test_openapi_tags_and_dashboards_excluded(make_app: Callable[..., FastAPI]) -> None:
@@ -117,21 +120,22 @@ def test_read_git_commit(tmp_path: Path, files: dict[str, str | bytes], want: st
 def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: "abc1234")
     c = TestClient(make_app(instance_label="us-prd1"))
+    home_ic = '<img class="brand-ic" src="/static/icon.svg" alt="" width="20" height="20">'
     for url, needles in [
-        ("/", ['<h1>GAMBLER\'S TERMINAL<span class="cursor"']),
-        ("/averaging-calc/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Pyramiding Calculator"]),
-        ("/crypto-tracker/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Crypto Tracker"]),
-        ("/margin-debt/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Margin Debt"]),
-        ("/pe-monitor/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "P/E Monitor"]),
-        ("/pe-monitor/delta", ['<a href="/">GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', "Δ Forward P/E"]),
+        ("/", [f'<h1>{home_ic}GAMBLER\'S TERMINAL<span class="cursor"']),
+        ("/averaging-calc/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "Pyramiding Calculator"]),
+        ("/crypto-tracker/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "Crypto Tracker"]),
+        ("/margin-debt/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "Margin Debt"]),
+        ("/pe-monitor/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "P/E Monitor"]),
+        ("/pe-monitor/delta", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', '<h1 aria-current="page">Δ Fwd P/E</h1>']),
     ]:
         html = c.get(url).text
         assert '<header class="term-header">' in html and '<span class="env-badge">us-prd1</span>' in html
-        assert '<code class="rev">abc1234</code>' in html and all(n in html for n in needles)
+        assert '·</span><code class="rev">abc1234</code>' in html and all(n in html for n in needles)
         if url == "/":
             assert 'id="clock"' not in html and "setInterval(tick" not in html
     default_html = TestClient(make_app()).get("/").text
-    assert "env-badge" not in default_html and '<code class="rev">abc1234</code>' in default_html
+    assert "env-badge" not in default_html and '<div class="term-meta"><code class="rev">abc1234</code>' in default_html
     xss = TestClient(make_app(instance_label="<script>alert(1)</script>")).get("/").text
     assert "<script>alert(1)</script>" not in xss and "&lt;script&gt;" in xss
     monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: None)

@@ -4,10 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Δ Forward P/E</title>
-<link rel="icon" type="image/svg+xml" href="{{ url_for('pe_monitor_static', path='icon.svg') }}">
-<link rel="alternate icon" type="image/png" sizes="192x192" href="{{ url_for('pe_monitor_static', path='icon-192.png') }}">
-<link rel="apple-touch-icon" href="{{ url_for('pe_monitor_static', path='icon-192.png') }}">
-<link rel="manifest" href="{{ url_for('pe_monitor_static', path='manifest.webmanifest') }}">
+{% include "_favicon.html" %}
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="/static/terminal.css">
 <script src="{{ url_for('pe_monitor_static', path='ag-grid-community.min.js') }}"></script>
@@ -70,7 +67,7 @@ body{padding:0 1rem 3rem}
 </style>
 </head>
 <body>
-{% set topbar_path = [("P/E Monitor", home_url), ("Δ Forward P/E", None)] %}
+{% set topbar_path = [("P/E Monitor", home_url), ("Δ Fwd P/E", None)] %}
 {% include "_topbar.html" %}
 
 <div class="toolbar">
