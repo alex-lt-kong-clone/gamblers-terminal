@@ -28,8 +28,8 @@ def test_prefixed_api_routes(make_app: Callable[..., FastAPI]) -> None:
 
 def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
-    assert c.get("/static/icon-192.png").status_code == 200
-    assert c.get("/static/chart.umd.js").status_code == 200
+    for name in ("icon.svg", "icon-192.png", "manifest.webmanifest", "chart.umd.js"):
+        assert c.get(f"/static/{name}").status_code == 200
     assert c.get("/pe-monitor/static/grid-prefs.js").status_code == 200
     assert c.get("/pe-monitor/static/icon.svg").status_code == 404  # modules share the core favicon
     assert c.get("/favicon.ico").status_code == 200
@@ -107,6 +107,7 @@ _SHA1, _SHA2 = "a" * 40, "0123456789abcdef" * 4
     ({}, None),
     ({".git": "gitdir: wt\n"}, None),
     ({".git/HEAD": "ref: ../escape\n"}, None),
+    ({".git/HEAD": "ref: refs/../../x\n", "x": f"{_SHA1}\n"}, None),
     ({".git/HEAD": "deadbeef\n"}, None),
 ])
 def test_read_git_commit(tmp_path: Path, files: dict[str, str | bytes], want: str | None) -> None:
@@ -123,10 +124,10 @@ def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.Mo
     home_ic = '<img class="brand-ic" src="/static/icon.svg" alt="" width="20" height="20">'
     for url, needles in [
         ("/", [f'<h1>{home_ic}GAMBLER\'S TERMINAL<span class="cursor"']),
-        ("/averaging-calc/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "Pyramiding Calculator"]),
-        ("/crypto-tracker/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "Crypto Tracker"]),
-        ("/margin-debt/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "Margin Debt"]),
-        ("/pe-monitor/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "P/E Monitor"]),
+        ("/averaging-calc/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<h1 aria-current="page">Pyramiding Calculator</h1>']),
+        ("/crypto-tracker/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<h1 aria-current="page">Crypto Tracker</h1>']),
+        ("/margin-debt/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<h1 aria-current="page">Margin Debt</h1>']),
+        ("/pe-monitor/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<h1 aria-current="page">P/E Monitor</h1>']),
         ("/pe-monitor/delta", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', '<h1 aria-current="page">Δ Fwd P/E</h1>']),
     ]:
         html = c.get(url).text
@@ -140,3 +141,4 @@ def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.Mo
     assert "<script>alert(1)</script>" not in xss and "&lt;script&gt;" in xss
     monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: None)
     assert "term-meta" not in TestClient(make_app(instance_label="   ")).get("/").text
+    assert '<span class="env-badge">us-prd1</span></div>' in TestClient(make_app(instance_label="us-prd1")).get("/").text
