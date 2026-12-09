@@ -132,11 +132,11 @@ def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.Mo
     ]:
         html = c.get(url).text
         assert '<header class="term-header">' in html and '<span class="env-badge">us-prd1</span>' in html
-        assert '·</span><code class="rev">abc1234</code>' in html and all(n in html for n in needles)
+        assert '·</span><code>abc1234</code>' in html and all(n in html for n in needles)
         if url == "/":
             assert 'id="clock"' not in html and "setInterval(tick" not in html
     default_html = TestClient(make_app()).get("/").text
-    assert "env-badge" not in default_html and '<div class="term-meta"><code class="rev">abc1234</code>' in default_html
+    assert "env-badge" not in default_html and '<div class="term-meta"><code>abc1234</code>' in default_html
     xss = TestClient(make_app(instance_label="<script>alert(1)</script>")).get("/").text
     assert "<script>alert(1)</script>" not in xss and "&lt;script&gt;" in xss
     monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: None)
