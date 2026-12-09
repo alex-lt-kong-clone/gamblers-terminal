@@ -126,10 +126,10 @@ def test_derive_metrics_holiday_fallback_and_zscore(monkeypatch: pytest.MonkeyPa
 
 @pytest.fixture
 def restore_state() -> Iterator[None]:
-    snap = dict(cache._state)
+    snap = dict(cache._cache._state)
     yield
-    cache._state.clear()
-    cache._state.update(snap)
+    cache._cache._state.clear()
+    cache._cache._state.update(snap)
 
 
 def _stub_fetches(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -162,11 +162,11 @@ def test_cache_refresh_keeps_last_good_on_error(
 
 def test_refresh_409_when_busy(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
-    cache._refresh_lock.acquire()
+    cache._cache._refresh_lock.acquire()
     try:
         assert c.post("/cot/api/refresh").status_code == 409
     finally:
-        cache._refresh_lock.release()
+        cache._cache._refresh_lock.release()
 
 
 def test_dashboard_and_api_data(

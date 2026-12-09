@@ -142,10 +142,10 @@ def test_summary_rollover_at_window_edges(k: int, rollover_at: float | None) -> 
 
 @pytest.fixture
 def restore_state() -> Iterator[None]:
-    snap = dict(cache._state)
+    snap = dict(cache._cache._state)
     yield
-    cache._state.clear()
-    cache._state.update(snap)
+    cache._cache._state.clear()
+    cache._cache._state.update(snap)
 
 
 def _stub_fetches(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,11 +179,11 @@ def test_cache_refresh_keeps_last_good_on_error(
 
 def test_refresh_409_when_busy(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
-    cache._refresh_lock.acquire()
+    cache._cache._refresh_lock.acquire()
     try:
         assert c.post("/margin-debt/api/refresh").status_code == 409
     finally:
-        cache._refresh_lock.release()
+        cache._cache._refresh_lock.release()
 
 
 def test_dashboard_and_api_data(
@@ -208,11 +208,11 @@ def test_dashboard_and_api_data(
     assert "<th>Nasdaq-100</th>" in page.text and "<th>Debit/NDX YoY</th>" in page.text
     assert "ROLLOVER ARMED" not in page.text
 
-    cache._state.update(rollover_at=1351900.0, latest={**cache._state["latest"], "debit": 1448400.0})  # type: ignore[dict-item]
+    cache._cache._state.update(rollover_at=1351900.0, latest={**cache._cache._state["latest"], "debit": 1448400.0})  # type: ignore[dict-item]
     armed_page = c.get("/margin-debt/")
     assert "ROLLOVER ARMED: next print &le; $1,351.9bn (−6.7%)" in armed_page.text
 
-    cache._state.update(latest={**cache._state["latest"], "debit": 1300000.0, "regime": "Rollover"})  # type: ignore[dict-item]
+    cache._cache._state.update(latest={**cache._cache._state["latest"], "debit": 1300000.0, "regime": "Rollover"})  # type: ignore[dict-item]
     assert "ROLLOVER: next print &le; $1,351.9bn (+4.0%)" in c.get("/margin-debt/").text
 
     api = c.get("/margin-debt/api/data")

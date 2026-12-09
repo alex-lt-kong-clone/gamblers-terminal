@@ -11,7 +11,6 @@ _cache = StateCache(
     lambda: core.compute(),
     {"computed_at": None, "as_of": None, "rows": [], "latest": None, "rollover_at": None, "stale": False, "last_error": None},
 )
-_state, _refresh_lock = _cache._state, _cache._refresh_lock
 get, refresh = _cache.get, _cache.refresh
 
 

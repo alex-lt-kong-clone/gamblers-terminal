@@ -12,7 +12,6 @@ _cache = StateCache(
     {"computed_at": None, "as_of": None, "total_value": None, "holdings": [], "ranges": [], "stale": True, "last_error": None},
     stamp_computed_at=False,
 )
-_state, _refresh_lock = _cache._state, _cache._refresh_lock
 get, refresh = _cache.get, _cache.refresh
 
 
