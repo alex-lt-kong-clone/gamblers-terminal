@@ -8,8 +8,9 @@ window.GT = (() => {
       btn.onclick = async () => {
         const orig = btn.textContent;
         btn.disabled = true; btn.textContent = busyText;
-        try { const r = await fetch(apiBase + '/refresh', { method: 'POST' }); if (r.ok) location.reload(); }
-        catch {} finally { btn.disabled = false; btn.textContent = orig; }
+        let msg = 'Failed';
+        try { const r = await fetch(apiBase + '/refresh', { method: 'POST' }); if (r.ok) return location.reload(); if (r.status === 409) msg = 'Busy'; } catch {}
+        btn.disabled = false; btn.textContent = msg; setTimeout(() => { btn.textContent = orig; }, 3000);
       };
     }
     const tsEl = $('ts');
