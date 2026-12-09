@@ -9,8 +9,6 @@
 <script src="/static/chart.umd.js"></script>
 <style>
 .term { max-width: 1040px; }
-.header-actions { display: flex; align-items: center; gap: 12px; }
-.ts { color: var(--muted); font-size: 12px; margin: 10px 2px; font-variant-numeric: tabular-nums; }
 .notes { color: var(--muted); font-size: 11px; margin: 12px 2px 0; line-height: 1.6; }
 .warn { color: var(--yellow); }
 .charts { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 14px 0; }
@@ -30,19 +28,15 @@ td:nth-child(n+2):nth-child(-n+12), th:nth-child(n+2):nth-child(-n+12) { text-al
 </head>
 <body>
 <div class="term">
-  <header class="term-header">
-    <div class="brand">🏦 MARGIN DEBT</div>
-    <div class="header-actions">
-      <button id="refresh-btn" onclick="refresh()">Refresh</button>
-      <a class="nav-link" href="/">← Terminal</a>
-    </div>
-  </header>
+  {% set topbar_path = [("Margin Debt", None)] %}
+  {% include "_topbar.html" %}
 
   <div class="term-subbar">FINRA Customer Margin Balances vs. S&amp;P 500 &amp; Nasdaq-100</div>
 
-  <p class="ts">
-  {% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% if rollover_at is not none and latest %} · <b class="amber">ROLLOVER{{ '' if latest.regime == 'Rollover' else ' ARMED' }}: next print &le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn ({{ "{:+.1%}".format(rollover_at / latest.debit - 1).replace("-", "−") }})</b>{% endif %}{% else %}No data yet. Click Refresh.{% endif %}
-  </p>
+  <div class="page-bar">
+    <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% if rollover_at is not none and latest %} · <b class="amber">ROLLOVER{{ '' if latest.regime == 'Rollover' else ' ARMED' }}: next print &le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn ({{ "{:+.1%}".format(rollover_at / latest.debit - 1).replace("-", "−") }})</b>{% endif %}{% else %}No data yet. Click Refresh.{% endif %}</p>
+    <button id="refresh-btn" onclick="refresh()">Refresh</button>
+  </div>
   {% if stale or last_error %}
   <p class="notes warn">&#9888; Data may be stale{% if last_error %} &mdash; {{ last_error }}{% endif %}.</p>
   {% endif %}

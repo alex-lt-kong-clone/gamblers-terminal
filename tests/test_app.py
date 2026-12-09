@@ -1,9 +1,11 @@
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from core import main as core_main
 from core.registry import discover_modules
 
 
@@ -90,3 +92,47 @@ def test_duplicate_slugs_rejected() -> None:
     ]
     with pytest.raises(RuntimeError):
         build_app(cfg, dup)
+
+
+_SHA1, _SHA2 = "a" * 40, "0123456789abcdef" * 4
+
+
+@pytest.mark.parametrize("files,want", [
+    ({".git/HEAD": "ref: refs/heads/main\n", ".git/refs/heads/main": f"{_SHA1.upper()}\n"}, "aaaaaaa"),
+    ({".git/HEAD": "ref: refs/heads/main\n", ".git/packed-refs": b"# comment\n\xff refs/heads/bad\n" + f"{_SHA2} refs/heads/main\n".encode()}, "0123456"),
+    ({".git/HEAD": f"{_SHA2}\n"}, "0123456"),
+    ({}, None),
+    ({".git": "gitdir: wt\n"}, None),
+    ({".git/HEAD": "ref: ../escape\n"}, None),
+    ({".git/HEAD": "deadbeef\n"}, None),
+])
+def test_read_git_commit(tmp_path: Path, files: dict[str, str | bytes], want: str | None) -> None:
+    for rel, data in files.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data if isinstance(data, bytes) else data.encode())
+    assert core_main.read_git_commit(tmp_path) == want
+
+
+def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: "abc1234")
+    c = TestClient(make_app(instance_label="us-prd1"))
+    for url, needles in [
+        ("/", ['<h1>GAMBLER\'S TERMINAL<span class="cursor"']),
+        ("/averaging-calc/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Pyramiding Calculator"]),
+        ("/crypto-tracker/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Crypto Tracker"]),
+        ("/margin-debt/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Margin Debt"]),
+        ("/pe-monitor/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "P/E Monitor"]),
+        ("/pe-monitor/delta", ['<a href="/">GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', "Δ Forward P/E"]),
+    ]:
+        html = c.get(url).text
+        assert '<header class="term-header">' in html and '<span class="env-badge">us-prd1</span>' in html
+        assert '<code class="rev">abc1234</code>' in html and all(n in html for n in needles)
+        if url == "/":
+            assert 'id="clock"' not in html and "setInterval(tick" not in html
+    default_html = TestClient(make_app()).get("/").text
+    assert "env-badge" not in default_html and '<code class="rev">abc1234</code>' in default_html
+    xss = TestClient(make_app(instance_label="<script>alert(1)</script>")).get("/").text
+    assert "<script>alert(1)</script>" not in xss and "&lt;script&gt;" in xss
+    monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: None)
+    assert "term-meta" not in TestClient(make_app(instance_label="   ")).get("/").text

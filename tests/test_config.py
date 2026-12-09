@@ -13,8 +13,8 @@ def _write(tmp_path: Path, body: str) -> str:
 
 def test_load_fills_defaults(tmp_path: Path) -> None:
     cfg = config.load_config(_write(tmp_path, "auth_tokens = []\nport = 1234\n"))
-    assert cfg.port == 1234
-    assert cfg.host == "127.0.0.1"  # default filled in
+    assert cfg.port == 1234 and cfg.host == "127.0.0.1" and cfg.instance_label == ""
+    assert config.load_config(_write(tmp_path, 'instance_label = "us-prd1"\n')).instance_label == "us-prd1"
 
 
 def test_missing_file_raises(tmp_path: Path) -> None:

@@ -21,7 +21,7 @@ uv run --no-sync python -m core --config config.toml
 ```
 
 `--config` is mandatory (or `GAMBLERS_TOOLBOX_CONFIG`). It holds only shared concerns
-(`host`, `port`, `secret_key`, `auth_tokens`, `enable_schedulers`); modules keep their
+(`host`, `port`, `secret_key`, `auth_tokens`, `enable_schedulers`, `instance_label`); modules keep their
 own. Schedulers run in-process — run one worker (or `enable_schedulers = false` on
 extra replicas).
 

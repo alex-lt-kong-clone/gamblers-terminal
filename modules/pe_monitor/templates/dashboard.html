@@ -19,20 +19,8 @@
   --split:.5;        /* left-panel fraction of the two-column layout */
   --gutter:1.5rem;   /* draggable divider column width */
 }
-*{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{
-  margin:0;padding:0 1rem 3rem;
-  background:var(--bg);color:var(--ink);
-}
-header{
-  position:sticky;top:0;z-index:10;background:var(--bg);
-  display:flex;align-items:center;justify-content:space-between;
-  padding:1rem 0;border-bottom:1px solid var(--border);
-}
-header h1{font-size:1.15rem;margin:0;display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;color:var(--amber);letter-spacing:.04em}
-header .meta{color:var(--muted);font-size:.8rem;font-weight:normal}
-.header-actions{display:flex;align-items:center;gap:.75rem}
+body{padding:0 1rem 3rem}
 
 .dashboard{display:grid;gap:2rem;margin:1.25rem 0;grid-template-columns:1fr}
 .gutter{display:none}
@@ -47,7 +35,7 @@ header .meta{color:var(--muted);font-size:.8rem;font-weight:normal}
       calc((100% - var(--gutter)) * (1 - var(--split)));
     gap:0;align-items:start;margin-bottom:0;
   }
-  section.charts{max-height:calc(100vh - 6rem);overflow-y:auto}
+  section.charts{max-height:calc(100vh - 7.5rem);overflow-y:auto}
   .gutter{
     display:flex;align-items:center;justify-content:center;
     align-self:stretch;cursor:col-resize;touch-action:none;
@@ -64,7 +52,7 @@ section.summary h2,section.charts h2{
   text-transform:uppercase;letter-spacing:.5px;font-weight:600;
 }
 
-#summary-grid{box-shadow:var(--shadow);border-radius:var(--radius);overflow:hidden;height:calc(100vh - 8rem)}
+#summary-grid{box-shadow:var(--shadow);border-radius:var(--radius);overflow:hidden;height:calc(100vh - 9.5rem)}
 #summary-grid .ag-row{cursor:pointer}
 #summary-grid .ticker-cell{font-weight:600;color:var(--accent);font-family:ui-monospace,Menlo,monospace}
 #summary-grid .cell-link{color:inherit;text-decoration:none}
@@ -167,13 +155,12 @@ canvas{width:100%!important;height:100%!important}
 </style>
 </head>
 <body>
-<header id="top">
-  <h1>P/E Monitor <span class="meta" id="meta"></span></h1>
-  <div class="header-actions">
-    <a class="nav-link" href="{{ delta_url }}">Δ Fwd P/E →</a>
-    <button id="refresh-btn" onclick="refresh()">Refresh now</button>
-  </div>
-</header>
+{% set topbar_path = [("P/E Monitor", None)] %}
+{% include "_topbar.html" %}
+<div class="page-bar">
+  <span class="ts" id="meta"></span>
+  <div class="page-actions"><a class="nav-link" href="{{ delta_url }}">Δ Fwd P/E →</a><button id="refresh-btn" onclick="refresh()">Refresh now</button></div>
+</div>
 
 <main class="dashboard">
 <section class="summary">
@@ -630,7 +617,7 @@ async function loadSnapshot() {
   document.getElementById("prov-popover").hidden = true;
   const dates = data.map(r => r.date).filter(Boolean).sort();
   const latest = dates[dates.length - 1] || "no data yet";
-  document.getElementById("meta").textContent = `· ${tickers.length} tickers · last updated ${latest}`;
+  document.getElementById("meta").textContent = `${tickers.length} tickers · last updated ${latest}`;
 }
 
 let currentRange = "all";

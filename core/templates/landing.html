@@ -13,10 +13,7 @@
 </head>
 <body>
 <div class="term">
-  <header class="term-header">
-    <div class="brand">GAMBLER'S TERMINAL<span class="cursor">▌</span></div>
-    <div class="term-clock" id="clock"></div>
-  </header>
+  {% include "_topbar.html" %}
 
   <div class="term-subbar">Main Menu — Select a Function</div>
 
@@ -40,15 +37,5 @@
   <span class="muted">GAMBLER'S TERMINAL</span>
 </footer>
 
-<script>
-const clock = document.getElementById('clock');
-function tick() {
-  const d = new Date();
-  const p = n => String(n).padStart(2, '0');
-  clock.textContent = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ` +
-    `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
-tick(); setInterval(tick, 1000);
-</script>
 </body>
 </html>

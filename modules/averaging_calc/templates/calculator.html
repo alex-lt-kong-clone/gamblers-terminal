@@ -27,10 +27,8 @@ tr.hl td { background: var(--panel-2); color: var(--amber); }
 </head>
 <body>
 <div class="term">
-  <header class="term-header">
-    <div class="brand">🗻 PYRAMIDING CALCULATOR</div>
-    <a class="nav-link" href="/">← Terminal</a>
-  </header>
+  {% set topbar_path = [("Pyramiding Calculator", None)] %}
+  {% include "_topbar.html" %}
 
   <div class="term-subbar">Position &rarr; Target P/L%</div>
   <p class="lede">How many more shares to add at market so your P/L% moves to a target.</p>
