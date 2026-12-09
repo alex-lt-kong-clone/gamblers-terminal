@@ -120,13 +120,14 @@ def test_read_git_commit(tmp_path: Path, files: dict[str, str | bytes], want: st
 def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: "abc1234")
     c = TestClient(make_app(instance_label="us-prd1"))
+    home_ic = '<img class="brand-ic" src="/static/icon.svg" alt="" width="20" height="20">'
     for url, needles in [
-        ("/", ['<h1>GAMBLER\'S TERMINAL<span class="cursor"']),
-        ("/averaging-calc/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Pyramiding Calculator"]),
-        ("/crypto-tracker/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Crypto Tracker"]),
-        ("/margin-debt/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "Margin Debt"]),
-        ("/pe-monitor/", ['<a href="/">GAMBLER\'S TERMINAL</a>', "P/E Monitor"]),
-        ("/pe-monitor/delta", ['<a href="/">GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', '<h1 aria-current="page">Δ Fwd P/E</h1>']),
+        ("/", [f'<h1>{home_ic}GAMBLER\'S TERMINAL<span class="cursor"']),
+        ("/averaging-calc/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "Pyramiding Calculator"]),
+        ("/crypto-tracker/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "Crypto Tracker"]),
+        ("/margin-debt/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "Margin Debt"]),
+        ("/pe-monitor/", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', "P/E Monitor"]),
+        ("/pe-monitor/delta", [f'<a href="/">{home_ic}GAMBLER\'S TERMINAL</a>', '<a href="/pe-monitor/">P/E Monitor</a>', '<h1 aria-current="page">Δ Fwd P/E</h1>']),
     ]:
         html = c.get(url).text
         assert '<header class="term-header">' in html and '<span class="env-badge">us-prd1</span>' in html
