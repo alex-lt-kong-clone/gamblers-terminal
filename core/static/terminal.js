@@ -8,14 +8,14 @@ window.GT = (() => {
       btn.onclick = async () => {
         const orig = btn.textContent;
         btn.disabled = true; btn.textContent = busyText;
-        try { await fetch(apiBase + '/refresh', { method: 'POST' }); location.reload(); }
-        finally { btn.disabled = false; btn.textContent = orig; }
+        try { const r = await fetch(apiBase + '/refresh', { method: 'POST' }); if (r.ok) location.reload(); }
+        catch {} finally { btn.disabled = false; btn.textContent = orig; }
       };
     }
     const tsEl = $('ts');
     if (tsEl && tsEl.dataset.ts) {
       const d = new Date(tsEl.dataset.ts), o = -d.getTimezoneOffset(), a = Math.abs(o), p = n => String(n).padStart(2, '0');
-      tsEl.textContent = new Date(d.getTime() + o * 6e4).toISOString().slice(0, 19) + (o >= 0 ? '+' : '-') + p(Math.floor(a / 60)) + ':' + p(a % 60);
+      if (!Number.isNaN(d.getTime())) tsEl.textContent = new Date(d.getTime() + o * 6e4).toISOString().slice(0, 19) + (o >= 0 ? '+' : '-') + p(Math.floor(a / 60)) + ':' + p(a % 60);
     }
   }
 
