@@ -1,11 +1,7 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pyramiding Calculator</title>
-<meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="/static/terminal.css">
+{% extends "base.html" %}
+{% set topbar_path = [("Pyramiding Calculator", None)] %}
+{% set status_fn = "PYRAMIDING-CALC" %}
+{% block head %}
 <style>
 .term { max-width: 620px; }
 form { margin: 0; }
@@ -24,14 +20,8 @@ tr.hl td { background: var(--panel-2); color: var(--amber); }
 .note { color: var(--muted); font-size: 11px; margin: 10px 2px 0; line-height: 1.6; }
 .lede { color: var(--muted); margin: 2px 2px 12px; }
 </style>
-</head>
-<body>
-<div class="term">
-  <header class="term-header">
-    <div class="brand">🗻 PYRAMIDING CALCULATOR</div>
-    <a class="nav-link" href="/">← Terminal</a>
-  </header>
-
+{% endblock %}
+{% block content %}
   <div class="term-subbar">Position &rarr; Target P/L%</div>
   <p class="lede">How many more shares to add at market so your P/L% moves to a target.</p>
 
@@ -44,14 +34,8 @@ tr.hl td { background: var(--panel-2); color: var(--amber); }
 
   <div class="cur" id="cur"></div>
   <div id="out"></div>
-</div>
-
-<footer class="term-status">
-  <span class="k">FN</span> <span class="muted">PYRAMIDING-CALC</span>
-  <span class="spacer"></span>
-  <span class="muted">GAMBLER'S TERMINAL</span>
-</footer>
-
+{% endblock %}
+{% block scripts %}
 <script>
 const $ = id => document.getElementById(id);
 const num = id => { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : null; };
@@ -113,5 +97,4 @@ async function run() {
 
 $('f').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 150); });
 </script>
-</body>
-</html>
+{% endblock %}

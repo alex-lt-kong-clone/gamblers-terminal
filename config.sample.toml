@@ -20,3 +20,6 @@ enable_schedulers = true
 
 # Session cookie name. Set a unique name when instances share one host.
 # session_cookie = "gt_session_a"
+
+# Optional label shown in the top bar (e.g. "us-prd1", "ap-east-uat2").
+# instance_label = "us-prd1"

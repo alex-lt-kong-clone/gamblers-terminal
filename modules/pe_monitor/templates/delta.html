@@ -1,29 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Δ Forward P/E</title>
-<link rel="icon" type="image/svg+xml" href="{{ url_for('pe_monitor_static', path='icon.svg') }}">
-<link rel="alternate icon" type="image/png" sizes="192x192" href="{{ url_for('pe_monitor_static', path='icon-192.png') }}">
-<link rel="apple-touch-icon" href="{{ url_for('pe_monitor_static', path='icon-192.png') }}">
-<link rel="manifest" href="{{ url_for('pe_monitor_static', path='manifest.webmanifest') }}">
-<meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="/static/terminal.css">
+{% extends "base.html" %}
+{% set topbar_path = [("P/E Monitor", home_url), ("Δ Fwd P/E", None)] %}
+{% set full_width = true %}
+{% block head %}
 <script src="{{ url_for('pe_monitor_static', path='ag-grid-community.min.js') }}"></script>
 <script src="{{ url_for('pe_monitor_static', path='grid-prefs.js') }}"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;padding:0 1rem 3rem;background:var(--bg);color:var(--ink)}
-header{
-  position:sticky;top:0;z-index:10;background:var(--bg);
-  display:flex;align-items:center;justify-content:space-between;
-  padding:1rem 0;border-bottom:1px solid var(--border);
-}
-header h1{font-size:1.1rem;margin:0;display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;color:var(--amber);letter-spacing:.04em}
-header .meta{color:var(--muted);font-size:.8rem;font-weight:normal}
+body{padding:0 1rem 3rem}
 .toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin:1.25rem 0 .5rem}
 .toolbar h2{font-size:.78rem;color:var(--muted);margin:0;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.toolbar h2 .ts{font-weight:400;text-transform:none;letter-spacing:0}
 .window-selector{display:flex;gap:.2rem;flex-wrap:wrap}
 .window-btn{
   background:transparent;color:var(--muted);border:1px solid var(--border);
@@ -75,15 +60,10 @@ header .meta{color:var(--muted);font-size:.8rem;font-weight:normal}
 .formula .up{color:var(--up)}
 .formula .down{color:var(--down)}
 </style>
-</head>
-<body>
-<header>
-  <h1>Δ Forward P/E <span class="meta" id="meta"></span></h1>
-  <a class="nav-link" href="{{ home_url }}">← Dashboard</a>
-</header>
-
+{% endblock %}
+{% block content %}
 <div class="toolbar">
-  <h2>Change over period</h2>
+  <h2>Change over period <span class="ts" id="meta"></span></h2>
   <div class="toolbar-right">
     <div class="window-selector" id="window-selector">
       <button class="window-btn" data-window="1d">1D</button>
@@ -252,5 +232,4 @@ async function loadDelta() {
   await loadDelta();
 })();
 </script>
-</body>
-</html>
+{% endblock %}

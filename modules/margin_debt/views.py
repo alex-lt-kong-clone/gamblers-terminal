@@ -1,18 +1,16 @@
 """FastAPI router for the Margin Debt module: dashboard + JSON API."""
 
-from pathlib import Path
-
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+
+from core.module import make_templates
 
 from . import cache, config
 
 SLUG = "margin-debt"
-_HERE = Path(__file__).resolve().parent
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(_HERE / "templates"))
+templates = make_templates(__file__)
 
 
 @router.get("/", include_in_schema=False)

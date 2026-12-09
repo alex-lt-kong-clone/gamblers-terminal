@@ -17,12 +17,11 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from core import config as host_config
 from core.auth import make_auth_gate
-from core.module import Module
+from core.module import Module, make_templates
 from core.registry import discover_modules
 
 _HERE = Path(__file__).resolve().parent
@@ -60,6 +59,27 @@ def configure_logging(log_dir: Path = _HERE.parent / "var" / "log") -> TimedRota
         if not any(isinstance(h, TimedRotatingFileHandler) for h in uv_logger.handlers):
             uv_logger.addHandler(file_handler)
     return file_handler
+
+
+def read_git_commit(repo_root: Path = _HERE.parent) -> str | None:
+    try:
+        git_dir = (repo_root / ".git").resolve()
+        if not git_dir.is_dir():
+            return None
+        sha = (git_dir / "HEAD").read_text("utf-8").strip()
+        if sha.startswith("ref:"):
+            ref = sha[4:].strip()
+            if not ref.startswith("refs/") or ".." in Path(ref).parts:
+                return None
+            ref_file = git_dir / ref
+            if ref_file.is_file():
+                sha = ref_file.read_text("utf-8").strip()
+            elif (packed := git_dir / "packed-refs").is_file():
+                lines = packed.read_text("utf-8", errors="replace").splitlines()
+                sha = next((p[0] for r in lines if not r.startswith("#") and len(p := r.split()) == 2 and p[1] == ref), "")
+        return sha[:7].lower() if len(sha) in (40, 64) and all(c in "0123456789abcdefABCDEF" for c in sha) else None
+    except (OSError, ValueError):
+        return None
 
 
 def _log_config(config: host_config.HostConfig, modules: list[Module]) -> None:
@@ -112,13 +132,15 @@ def build_app(config: host_config.HostConfig, modules: list[Module]) -> FastAPI:
             yield
 
     app = FastAPI(title="Gambler's Terminal", lifespan=lifespan)
+    app.state.instance_label = config.instance_label.strip()
+    app.state.git_commit = read_git_commit()
 
     # Gate first, then SessionMiddleware last so it sits outermost and
     # request.session is populated before the gate reads it.
     app.middleware("http")(make_auth_gate(config.auth_tokens))
     app.add_middleware(SessionMiddleware, secret_key=config.secret_key, session_cookie=config.session_cookie or f"gt_session_{config.port}", max_age=SESSION_MAX_AGE)
 
-    templates = Jinja2Templates(directory=str(_HERE / "templates"))
+    templates = make_templates()
     app.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")
 
     for m in modules:

@@ -1,18 +1,16 @@
 """FastAPI router for the Averaging Calculator: one page + a calc API."""
 
-from pathlib import Path
-
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+
+from core.module import make_templates
 
 from . import calc
 
 SLUG = "averaging-calc"
-_HERE = Path(__file__).resolve().parent
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(_HERE / "templates"))
+templates = make_templates(__file__)
 
 
 @router.get("/", include_in_schema=False)

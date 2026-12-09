@@ -1,9 +1,11 @@
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from core import main as core_main
 from core.registry import discover_modules
 
 
@@ -26,9 +28,10 @@ def test_prefixed_api_routes(make_app: Callable[..., FastAPI]) -> None:
 
 def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
-    assert c.get("/static/icon-192.png").status_code == 200
-    assert c.get("/static/chart.umd.js").status_code == 200
-    assert c.get("/pe-monitor/static/icon.svg").status_code == 200
+    for name in ("icon.svg", "icon-192.png", "manifest.webmanifest", "chart.umd.js"):
+        assert c.get(f"/static/{name}").status_code == 200
+    assert c.get("/pe-monitor/static/grid-prefs.js").status_code == 200
+    assert c.get("/pe-monitor/static/icon.svg").status_code == 404  # modules share the core favicon
     assert c.get("/favicon.ico").status_code == 200
 
 
@@ -90,3 +93,52 @@ def test_duplicate_slugs_rejected() -> None:
     ]
     with pytest.raises(RuntimeError):
         build_app(cfg, dup)
+
+
+_SHA1, _SHA2 = "a" * 40, "0123456789abcdef" * 4
+
+
+@pytest.mark.parametrize("files,want", [
+    ({".git/HEAD": "ref: refs/heads/main\n", ".git/refs/heads/main": f"{_SHA1.upper()}\n"}, "aaaaaaa"),
+    ({".git/HEAD": "ref: refs/heads/main\n", ".git/packed-refs": b"# comment\n\xff refs/heads/bad\n" + f"{_SHA2} refs/heads/main\n".encode()}, "0123456"),
+    ({".git/HEAD": f"{_SHA2}\n"}, "0123456"),
+    ({}, None),
+    ({".git": "gitdir: wt\n"}, None),
+    ({".git/HEAD": "ref: ../escape\n"}, None),
+    ({".git/HEAD": "ref: refs/../../x\n", "x": f"{_SHA1}\n"}, None),
+    ({".git/HEAD": "deadbeef\n"}, None),
+])
+def test_read_git_commit(tmp_path: Path, files: dict[str, str | bytes], want: str | None) -> None:
+    for rel, data in files.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data if isinstance(data, bytes) else data.encode())
+    assert core_main.read_git_commit(tmp_path) == want
+
+
+def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: "abc1234")
+    c = TestClient(make_app(instance_label="us-prd1"))
+    ic = '<img class="brand-ic" src="/static/icon.svg" alt="" width="20" height="20">'
+    home = f'<a href="/">{ic}GAMBLER\'S TERMINAL</a>'
+    for url, title in [
+        ("/", None), ("/averaging-calc/", "Pyramiding Calculator"), ("/crypto-tracker/", "Crypto Tracker"),
+        ("/margin-debt/", "Margin Debt"), ("/pe-monitor/", "P/E Monitor"), ("/pe-monitor/delta", "Δ Fwd P/E"),
+    ]:
+        html = c.get(url).text
+        assert '<link rel="icon" type="image/svg+xml" href="/static/icon.svg">' in html
+        assert '<header class="term-header">' in html and '<span class="env-badge">us-prd1</span>' in html
+        assert '·</span><code>abc1234</code>' in html
+        if title is None:
+            assert f'<h1>{ic}GAMBLER\'S TERMINAL<span class="cursor"' in html
+            assert 'id="clock"' not in html and "setInterval(tick" not in html
+        else:
+            assert home in html and f'<h1 aria-current="page">{title}</h1>' in html
+    assert '<a href="/pe-monitor/">P/E Monitor</a>' in c.get("/pe-monitor/delta").text
+    default_html = TestClient(make_app()).get("/").text
+    assert "env-badge" not in default_html and '<div class="term-meta"><code>abc1234</code>' in default_html
+    xss = TestClient(make_app(instance_label="<script>alert(1)</script>")).get("/").text
+    assert "<script>alert(1)</script>" not in xss and "&lt;script&gt;" in xss
+    monkeypatch.setattr(core_main, "read_git_commit", lambda *_a: None)
+    assert "term-meta" not in TestClient(make_app(instance_label="   ")).get("/").text
+    assert '<span class="env-badge">us-prd1</span></div>' in TestClient(make_app(instance_label="us-prd1")).get("/").text
