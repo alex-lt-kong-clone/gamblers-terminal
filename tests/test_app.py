@@ -30,8 +30,11 @@ def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
     assert c.get("/static/icon-192.png").status_code == 200
     assert c.get("/static/chart.umd.js").status_code == 200
-    assert c.get("/pe-monitor/static/icon.svg").status_code == 200
+    assert c.get("/pe-monitor/static/grid-prefs.js").status_code == 200
+    assert c.get("/pe-monitor/static/icon.svg").status_code == 404  # modules share the core favicon
     assert c.get("/favicon.ico").status_code == 200
+    for url in ("/", "/averaging-calc/", "/crypto-tracker/", "/margin-debt/", "/pe-monitor/", "/pe-monitor/delta"):
+        assert '<link rel="icon" type="image/svg+xml" href="/static/icon.svg">' in c.get(url).text
 
 
 def test_openapi_tags_and_dashboards_excluded(make_app: Callable[..., FastAPI]) -> None:
