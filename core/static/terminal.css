@@ -158,6 +158,23 @@ input:focus, select:focus { outline: none; border-color: var(--amber); }
 input::placeholder { color: #45505c; }
 
 .err { color: var(--down); }
+.notes { color: var(--muted); font-size: 11px; margin: 12px 2px 0; line-height: 1.6; }
+.warn { color: var(--yellow); }
+.table-wrap { overflow-x: auto; }
+
+/* ---- stacked time-series charts & dual range slider --------------------- */
+.chart-stack { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 14px 0; }
+.chart-box { background: var(--panel); border: 1px solid var(--border); padding: 12px; height: 280px; }
+.range-bar { background: var(--panel); border: 1px solid var(--border); padding: 8px 12px; }
+.range-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-group button.active { background: var(--amber); color: #000; border-color: var(--amber); }
+.range-track { position: relative; height: 22px; }
+.range-track::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; background: var(--border); }
+.range-fill { position: absolute; top: 9px; height: 4px; background: var(--amber); pointer-events: none; }
+.range-track input[type=range] { position: absolute; inset: 0; width: 100%; margin: 0; background: none; border: 0; padding: 0; pointer-events: none; appearance: none; -webkit-appearance: none; }
+.range-track input[type=range]::-webkit-slider-thumb { pointer-events: auto; appearance: none; -webkit-appearance: none; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); cursor: ew-resize; }
+.range-track input[type=range]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); border-radius: 0; cursor: ew-resize; }
 
 /* ---- landing menu ------------------------------------------------------- */
 .menu { list-style: none; margin: 0; padding: 0; }

@@ -31,7 +31,7 @@ def test_prefixed_api_routes(make_app: Callable[..., FastAPI]) -> None:
 
 def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
-    for name in ("icon.svg", "icon-192.png", "manifest.webmanifest", "chart.umd.js"):
+    for name in ("icon.svg", "icon-192.png", "manifest.webmanifest", "chart.umd.js", "terminal.js"):
         assert c.get(f"/static/{name}").status_code == 200
     assert c.get("/pe-monitor/static/grid-prefs.js").status_code == 200
     assert c.get("/pe-monitor/static/icon.svg").status_code == 404  # modules share the core favicon
