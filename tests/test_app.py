@@ -14,6 +14,7 @@ def test_landing_and_modules_open(make_app: Callable[..., FastAPI]) -> None:
     assert c.get("/").status_code == 200
     assert c.get("/pe-monitor/").status_code == 200
     assert c.get("/margin-debt/").status_code == 200
+    assert c.get("/cot/").status_code == 200
     assert c.get("/crypto-tracker/").status_code == 200
     assert c.get("/docs").status_code == 200
 
@@ -24,6 +25,8 @@ def test_prefixed_api_routes(make_app: Callable[..., FastAPI]) -> None:
     assert r.status_code == 200 and isinstance(r.json(), list)
     r = c.get("/margin-debt/api/data")
     assert r.status_code == 200 and "rows" in r.json()
+    r = c.get("/cot/api/data")
+    assert r.status_code == 200 and "markets" in r.json()
 
 
 def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
@@ -38,13 +41,13 @@ def test_static_and_favicon(make_app: Callable[..., FastAPI]) -> None:
 def test_openapi_tags_and_dashboards_excluded(make_app: Callable[..., FastAPI]) -> None:
     oj = TestClient(make_app()).get("/openapi.json").json()
     tags = {t for p in oj["paths"].values() for op in p.values() for t in op.get("tags", [])}
-    assert {"P/E Monitor", "Margin Debt", "Crypto Tracker"} <= tags
+    assert {"P/E Monitor", "Margin Debt", "CFTC COT", "Crypto Tracker"} <= tags
     assert "/pe-monitor/" not in oj["paths"]  # dashboard is include_in_schema=False
 
 
 def test_discovery_order_and_unique_slugs() -> None:
     slugs = [m.slug for m in discover_modules()]
-    assert slugs == ["pe-monitor", "averaging-calc", "margin-debt", "crypto-tracker"]  # ordered by Module.order
+    assert slugs == ["pe-monitor", "averaging-calc", "margin-debt", "cot", "crypto-tracker"]  # ordered by Module.order
     assert len(slugs) == len(set(slugs))
 
 
@@ -123,7 +126,7 @@ def test_unified_topbar(make_app: Callable[..., FastAPI], monkeypatch: pytest.Mo
     home = f'<a href="/">{ic}GAMBLER\'S TERMINAL</a>'
     for url, title in [
         ("/", None), ("/averaging-calc/", "Pyramiding Calculator"), ("/crypto-tracker/", "Crypto Tracker"),
-        ("/margin-debt/", "Margin Debt"), ("/pe-monitor/", "P/E Monitor"), ("/pe-monitor/delta", "Δ Fwd P/E"),
+        ("/margin-debt/", "Margin Debt"), ("/cot/", "CFTC COT"), ("/pe-monitor/", "P/E Monitor"), ("/pe-monitor/delta", "Δ Fwd P/E"),
     ]:
         html = c.get(url).text
         assert '<link rel="icon" type="image/svg+xml" href="/static/icon.svg">' in html

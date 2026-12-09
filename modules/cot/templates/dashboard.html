@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% set topbar_path = [("CFTC COT", None)] %}
+{% set status_fn = "CFTC-COT" %}
+{% block head %}
+<script src="/static/chart.umd.js"></script>
+<style>
+.term { max-width: 1040px; }
+.notes { color: var(--muted); font-size: 11px; margin: 12px 2px 0; line-height: 1.6; }
+.warn { color: var(--yellow); }
+.charts { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 14px 0; }
+.chart-box { background: var(--panel); border: 1px solid var(--border); padding: 12px; height: 280px; }
+.range-bar { background: var(--panel); border: 1px solid var(--border); padding: 8px 12px; }
+.range-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-group button.active { background: var(--amber); color: #000; border-color: var(--amber); }
+.range-track { position: relative; height: 22px; }
+.range-track::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; background: var(--border); }
+.range-fill { position: absolute; top: 9px; height: 4px; background: var(--amber); pointer-events: none; }
+.range-track input[type=range] { position: absolute; inset: 0; width: 100%; margin: 0; background: none; border: 0; padding: 0; pointer-events: none; appearance: none; -webkit-appearance: none; }
+.range-track input[type=range]::-webkit-slider-thumb { pointer-events: auto; appearance: none; -webkit-appearance: none; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); cursor: ew-resize; }
+.range-track input[type=range]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 18px; background: var(--amber); border: 1px solid var(--bg); border-radius: 0; cursor: ew-resize; }
+.table-wrap { overflow-x: auto; }
+td:nth-child(n+2), th:nth-child(n+2) { text-align: right; }
+</style>
+{% endblock %}
+{% block content %}
+  <div class="term-subbar">CFTC Traders in Financial Futures (Combined) · E-mini S&amp;P 500 &amp; Nasdaq-100</div>
+
+  <div class="page-bar">
+    <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · CFTC as of {{ as_of }}{% endif %}{% if latest %}{% for c in contracts %}{% set r = latest.get(c.key) %}{% if r %} · <b>{{ c.key|upper }}</b> Lev {% if r.lev_z is not none and r.lev_z|abs >= extreme_z %}<b class="amber">{{ "{:+.1%}".format(r.lev_pct).replace("-", "−") }} (Z {{ "{:+.1f}".format(r.lev_z).replace("-", "−") }})</b>{% else %}{{ "{:+.1%}".format(r.lev_pct).replace("-", "−") }}{% endif %} / AM {% if r.am_z is not none and r.am_z|abs >= extreme_z %}<b class="amber">{{ "{:+.1%}".format(r.am_pct).replace("-", "−") }} (Z {{ "{:+.1f}".format(r.am_z).replace("-", "−") }})</b>{% else %}{{ "{:+.1%}".format(r.am_pct).replace("-", "−") }}{% endif %}{% endif %}{% endfor %}{% endif %}{% else %}No data yet. Click Refresh.{% endif %}</p>
+    <div class="page-actions"><button id="refresh-btn" onclick="refresh()">Refresh</button></div>
+  </div>
+  {% if stale or last_error %}
+  <p class="notes warn">&#9888; Data may be stale{% if last_error %} &mdash; {{ last_error }}{% endif %}.</p>
+  {% endif %}
+
+  {% if latest %}
+  <div class="charts">
+    <div class="range-bar">
+      <div class="range-head">
+        <div class="btn-group" id="market-btns">
+          {% for c in contracts %}
+          <button type="button" data-market="{{ c.key }}"{% if loop.first %} class="active" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ c.name }}</button>
+          {% endfor %}
+        </div>
+        <span id="range-label"></span>
+        <div class="btn-group">
+          <button type="button" id="scale-toggle" class="active" aria-pressed="true" title="Toggle logarithmic / linear price scale">Log</button>
+          <button type="button" id="range-1y">1Y</button>
+          <button type="button" id="range-3y">3Y</button>
+          <button type="button" id="range-5y">5Y</button>
+          <button type="button" id="range-10y">10Y</button>
+          <button type="button" id="range-all">All</button>
+        </div>
+      </div>
+      <div class="range-track">
+        <div class="range-fill" id="range-fill"></div>
+        <input type="range" id="range-start" aria-label="Start week">
+        <input type="range" id="range-end" aria-label="End week">
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="price-chart"></canvas></div>
+    <div class="chart-box"><canvas id="pct-chart"></canvas></div>
+    <div class="chart-box"><canvas id="z-chart"></canvas></div>
+  </div>
+
+  <div class="table-wrap">
+  <table>
+  <thead>
+    <tr><th>Date</th><th id="price-col">S&amp;P 500</th><th>Open Int.</th><th>Lev Net</th><th>Lev &Delta;1W</th><th>Lev % OI</th><th>Lev 3Y Z</th><th>AM Net</th><th>AM &Delta;1W</th><th>AM % OI</th><th>AM 3Y Z</th></tr>
+  </thead>
+  <tbody id="rows-body"></tbody>
+  </table>
+  </div>
+  {% endif %}
+
+  <p class="notes">
+    Source: <a href="https://publicreporting.cftc.gov/stories/s/Traders-in-Financial-Futures-Futures-and-Options-C/yw9f-hn96" target="_blank" rel="noopener">CFTC Traders in Financial Futures (Futures &amp; Options Combined)</a> (Tuesday positions, published Friday 3:30&nbsp;pm ET) and S&amp;P 500 / Nasdaq-100 daily closes via Yahoo Finance.
+    Net % OI = (Long &minus; Short) / Open Interest; 3Y Z-score uses a trailing 156-week window (&plusmn;{{ extreme_z }}&sigma; dashed guides).
+  </p>
+{% endblock %}
+{% block scripts %}
+<script>
+const API_BASE = "{{ api_base }}";
+const MARKETS = {{ markets|tojson }};
+const CONTRACTS = {{ contracts|tojson }};
+const EXTREME_Z = {{ extreme_z }};
+async function refresh() {
+  const btn = document.getElementById('refresh-btn');
+  btn.disabled = true; btn.textContent = 'Refreshing…';
+  try { await fetch(API_BASE + '/refresh', {method: 'POST'}); location.reload(); }
+  finally { btn.disabled = false; btn.textContent = 'Refresh'; }
+}
+const tsEl = document.getElementById('ts');
+if (tsEl) {
+  const d = new Date(tsEl.dataset.ts), o = -d.getTimezoneOffset(), a = Math.abs(o), p = n => String(n).padStart(2, '0');
+  tsEl.textContent = new Date(d.getTime() + o * 6e4).toISOString().slice(0, 19) + (o >= 0 ? '+' : '-') + p(Math.floor(a / 60)) + ':' + p(a % 60);
+}
+if (CONTRACTS.length && (MARKETS[CONTRACTS[0].key] || []).length) {
+  const $ = id => document.getElementById(id);
+  const startEl = $('range-start'), endEl = $('range-end'), fillEl = $('range-fill');
+  const labelEl = $('range-label'), tbody = $('rows-body'), scaleBtn = $('scale-toggle'), priceCol = $('price-col');
+  const na = (v, fn) => v === null ? 'n/a' : fn(v);
+  const fmtInt = v => Math.round(v).toLocaleString('en-US');
+  const fmtSigned = v => na(v, x => `${x >= 0 ? '+' : '−'}${fmtInt(Math.abs(x))}`);
+  const fmtPct = v => na(v, x => `${x >= 0 ? '+' : '−'}${(Math.abs(x) * 100).toFixed(1)}%`);
+  const fmtZ = v => na(v, x => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}`);
+  const fmtCompact = v => Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : String(v);
+  const mk = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
+  let curKey = CONTRACTS[0].key, priceChart = null, pctChart = null, zChart = null, charts = [], hoverIdx = null, isLog = true;
+  const rows = () => MARKETS[curKey] || [];
+  const meta = () => CONTRACTS.find(c => c.key === curKey);
+  function logTicks(axis) {
+    const { min, max } = axis;
+    if (!(min > 0 && max > min)) return;
+    const steps = max / min > 20 ? [1, 2, 5] : max / min > 4 ? [1, 2, 3, 5, 7] : [1, 1.5, 2, 3, 4, 5, 6, 8], out = [];
+    for (let p = Math.floor(Math.log10(min)); p <= Math.ceil(Math.log10(max)); p++)
+      for (const s of steps) {
+        const v = +(s * 10 ** p).toPrecision(6);
+        if (v >= min && v <= max) out.push({ value: v });
+      }
+    if (out.length >= 2) axis.ticks = out;
+  }
+  function syncHover(src, idx) {
+    if (idx === hoverIdx) return;
+    hoverIdx = idx;
+    for (const c of charts) {
+      if (c === src) continue;
+      const active = idx === null ? [] : c.data.datasets.map((_, di) => ({ datasetIndex: di, index: idx })).filter(el => c.isDatasetVisible(el.datasetIndex));
+      const pos = idx === null ? { x: 0, y: 0 } : { x: c.scales.x.getPixelForValue(idx), y: (c.chartArea.top + c.chartArea.bottom) / 2 };
+      c.setActiveElements(active);
+      c.tooltip.setActiveElements(active, pos);
+      c.update('none');
+    }
+  }
+  if (typeof Chart !== 'undefined') {
+    const grid = { color: 'rgba(255,255,255,0.08)' }, ticks = { color: '#9ca3af', maxTicksLimit: 12 };
+    const pinW = w => a => { a.width = w; }, pinL = pinW(62), pinR = pinW(74);
+    const dashLine = (ctx, x1, y1, x2, y2, color, dash) => {
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+    };
+    const guides = {
+      id: 'guides',
+      beforeDatasetsDraw(c) {
+        if (c !== pctChart && c !== zChart) return;
+        const { ctx, chartArea: a, scales: { y } } = c;
+        const levels = c === zChart
+          ? [[0, 'rgba(215,221,228,0.45)'], [EXTREME_Z, 'rgba(255,158,27,0.55)'], [-EXTREME_Z, 'rgba(255,158,27,0.55)']]
+          : [[0, 'rgba(215,221,228,0.45)']];
+        for (const [val, color] of levels) {
+          const py = y.getPixelForValue(val);
+          if (py >= a.top && py <= a.bottom) dashLine(ctx, a.left, py, a.right, py, color, [4, 4]);
+        }
+      },
+      afterDatasetsDraw(c) {
+        if (hoverIdx === null || hoverIdx >= c.data.labels.length) return;
+        const { ctx, chartArea: a, scales: { x } } = c, px = x.getPixelForValue(hoverIdx);
+        dashLine(ctx, px, a.top, px, a.bottom, 'rgba(255,158,27,0.6)', [3, 3]);
+      },
+    };
+    const line = (label, borderColor, extra) => ({ label, data: [], borderColor, pointRadius: 0, borderWidth: 1.5, ...extra });
+    const chart = (id, datasets, scales) => {
+      const el = $(id);
+      el.addEventListener('mouseleave', () => syncHover(null, null));
+      return new Chart(el, {
+        type: 'line', data: { labels: [], datasets }, plugins: [guides],
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          onHover: (_e, els, c) => syncHover(c, els.length ? els[0].index : null),
+          plugins: { legend: { labels: { color: '#d1d5db' } } }, scales: { x: { ticks, grid }, ...scales },
+        },
+      });
+    };
+    priceChart = chart('price-chart', [
+      line(meta().index, '#38bdf8', { yAxisID: 'y' }),
+      line('Open Interest', '#9ca3af', { yAxisID: 'y1', borderWidth: 1.1 }),
+    ], {
+      y: { type: 'logarithmic', position: 'left', afterFit: pinL, afterBuildTicks: logTicks, grid, ticks: { ...ticks, color: '#38bdf8', includeBounds: false, callback: v => Number(v).toLocaleString('en-US') } },
+      y1: { type: 'linear', position: 'right', afterFit: pinR, grid: { drawOnChartArea: false }, ticks: { ...ticks, color: '#9ca3af', callback: fmtCompact } },
+    });
+    const singleScales = { y: { ticks, grid, afterFit: pinL }, y1: { display: true, position: 'right', grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: pinR } };
+    pctChart = chart('pct-chart', [
+      line('Leveraged Funds Net (% OI)', '#f59e0b'),
+      line('Asset Managers Net (% OI)', '#2ecc71'),
+    ], singleScales);
+    zChart = chart('z-chart', [
+      line('Leveraged Funds 3Y Z', '#f59e0b'),
+      line('Asset Managers 3Y Z', '#2ecc71'),
+    ], singleScales);
+    charts = [priceChart, pctChart, zChart];
+    document.addEventListener('touchstart', e => { if (!charts.some(c => c.canvas.contains(e.target))) syncHover(null, null); }, { passive: true });
+  }
+  const setData = (c, labels, series) => { c.data.labels = labels; series.forEach((d, i) => { c.data.datasets[i].data = d; }); c.update('none'); };
+  function syncSliderBounds() {
+    const maxIdx = Math.max(0, rows().length - 1);
+    startEl.min = endEl.min = 0; startEl.max = endEl.max = maxIdx;
+    return maxIdx;
+  }
+  function applyRange(lo, hi) {
+    const rlist = rows(), maxIdx = syncSliderBounds(), gap = maxIdx ? 1 : 0;
+    lo = Math.max(0, Math.min(lo, maxIdx - gap));
+    hi = Math.max(lo + gap, Math.min(hi, maxIdx));
+    syncHover(null, null);
+    startEl.value = lo; endEl.value = hi;
+    const span = maxIdx || 1, sub = rlist.slice(lo, hi + 1);
+    fillEl.style.left = `${(lo / span) * 100}%`;
+    fillEl.style.width = `${((hi - lo) / span) * 100}%`;
+    labelEl.textContent = `${sub[0].date} – ${sub[sub.length - 1].date} (${sub.length} weeks)`;
+    priceCol.textContent = meta().index;
+    if (charts.length) {
+      const labels = sub.map(r => r.date);
+      priceChart.data.datasets[0].label = meta().index;
+      Object.assign(priceChart.options.scales.y, { type: isLog ? 'logarithmic' : 'linear', afterBuildTicks: isLog ? logTicks : undefined });
+      setData(priceChart, labels, [sub.map(r => r.price), sub.map(r => r.oi)]);
+      setData(pctChart, labels, [sub.map(r => r.lev_pct * 100), sub.map(r => r.am_pct * 100)]);
+      setData(zChart, labels, [sub.map(r => r.lev_z), sub.map(r => r.am_z)]);
+    }
+    const zCls = z => z !== null && Math.abs(z) >= EXTREME_Z ? 'amber' : '';
+    tbody.replaceChildren(...sub.slice().reverse().map(r => {
+      const tr = document.createElement('tr');
+      const cells = [
+        [r.date, ''],
+        [na(r.price, v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })), ''],
+        [fmtInt(r.oi), ''],
+        [fmtSigned(r.lev_net), ''], [fmtSigned(r.lev_chg), ''], [fmtPct(r.lev_pct), ''], [fmtZ(r.lev_z), zCls(r.lev_z)],
+        [fmtSigned(r.am_net), ''], [fmtSigned(r.am_chg), ''], [fmtPct(r.am_pct), ''], [fmtZ(r.am_z), zCls(r.am_z)],
+      ];
+      cells.forEach(([t, cls], i) => {
+        const td = mk('td', i ? t : '', cls);
+        if (!i) td.appendChild(mk('code', t));
+        tr.appendChild(td);
+      });
+      return tr;
+    }));
+  }
+  startEl.oninput = () => { startEl.style.zIndex = 2; endEl.style.zIndex = 1; applyRange(Math.min(+startEl.value, +endEl.value - 1), +endEl.value); };
+  endEl.oninput = () => { endEl.style.zIndex = 2; startEl.style.zIndex = 1; applyRange(+startEl.value, Math.max(+endEl.value, +startEl.value + 1)); };
+  scaleBtn.onclick = () => {
+    isLog = !isLog;
+    scaleBtn.textContent = isLog ? 'Log' : 'Lin';
+    scaleBtn.classList.toggle('active', isLog);
+    scaleBtn.setAttribute('aria-pressed', String(isLog));
+    applyRange(+startEl.value, +endEl.value);
+  };
+  for (const btn of document.querySelectorAll('#market-btns button')) {
+    btn.onclick = () => {
+      curKey = btn.dataset.market;
+      for (const b of document.querySelectorAll('#market-btns button')) {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      }
+      applyRange(+startEl.value, +endEl.value);
+    };
+  }
+  for (const [id, n] of [['range-1y', 52], ['range-3y', 156], ['range-5y', 260], ['range-10y', 520], ['range-all', null]])
+    $(id).onclick = () => { const m = rows().length - 1; applyRange(n === null ? 0 : Math.max(0, rows().length - n), m); };
+  const m0 = rows().length - 1;
+  applyRange(Math.max(0, rows().length - 260), m0);
+}
+</script>
+{% endblock %}
