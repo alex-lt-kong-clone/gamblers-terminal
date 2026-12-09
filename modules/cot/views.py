@@ -15,7 +15,7 @@ templates = make_templates(__file__)
 
 @router.get("/", include_in_schema=False)
 def dashboard(request: Request) -> HTMLResponse:
-    contracts = [{"key": k, "name": name, "index": idx} for k, _, name, _, idx in config.CONTRACTS]
+    contracts = [{"key": c.key, "name": c.name, "index": c.benchmark} for c in config.CONTRACTS]
     return templates.TemplateResponse(
         request,
         "dashboard.html",

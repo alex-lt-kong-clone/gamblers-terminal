@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% set topbar_path = [("CFTC COT", None)] %}
 {% set status_fn = "CFTC-COT" %}
+{% macro pct_z(pct, z) -%}
+{%- set p = "{:+.1%}".format(pct).replace("-", "−") -%}
+{%- if z is not none and z|abs >= extreme_z %}<b class="amber">{{ p }} (Z {{ "{:+.1f}".format(z).replace("-", "−") }})</b>{% else %}{{ p }}{% endif -%}
+{%- endmacro %}
 {% block head %}
 <script src="/static/chart.umd.js"></script>
 <style>
@@ -27,7 +31,7 @@ td:nth-child(n+2), th:nth-child(n+2) { text-align: right; }
   <div class="term-subbar">CFTC Traders in Financial Futures (Combined) · E-mini S&amp;P 500 &amp; Nasdaq-100</div>
 
   <div class="page-bar">
-    <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · CFTC as of {{ as_of }}{% endif %}{% if latest %}{% for c in contracts %}{% set r = latest.get(c.key) %}{% if r %} · <b>{{ c.key|upper }}</b> Lev {% if r.lev_z is not none and r.lev_z|abs >= extreme_z %}<b class="amber">{{ "{:+.1%}".format(r.lev_pct).replace("-", "−") }} (Z {{ "{:+.1f}".format(r.lev_z).replace("-", "−") }})</b>{% else %}{{ "{:+.1%}".format(r.lev_pct).replace("-", "−") }}{% endif %} / AM {% if r.am_z is not none and r.am_z|abs >= extreme_z %}<b class="amber">{{ "{:+.1%}".format(r.am_pct).replace("-", "−") }} (Z {{ "{:+.1f}".format(r.am_z).replace("-", "−") }})</b>{% else %}{{ "{:+.1%}".format(r.am_pct).replace("-", "−") }}{% endif %}{% endif %}{% endfor %}{% endif %}{% else %}No data yet. Click Refresh.{% endif %}</p>
+    <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · CFTC as of {{ as_of }}{% endif %}{% if latest %}{% for c in contracts %}{% set r = latest.get(c.key) %}{% if r %} · <b>{{ c.key|upper }}</b> Lev {{ pct_z(r.lev_pct, r.lev_z) }} / AM {{ pct_z(r.am_pct, r.am_z) }}{% endif %}{% endfor %}{% endif %}{% else %}No data yet. Click Refresh.{% endif %}</p>
     <div class="page-actions"><button id="refresh-btn" onclick="refresh()">Refresh</button></div>
   </div>
   {% if stale or last_error %}
@@ -105,7 +109,6 @@ if (CONTRACTS.length && (MARKETS[CONTRACTS[0].key] || []).length) {
   const fmtSigned = v => na(v, x => `${x >= 0 ? '+' : '−'}${fmtInt(Math.abs(x))}`);
   const fmtPct = v => na(v, x => `${x >= 0 ? '+' : '−'}${(Math.abs(x) * 100).toFixed(1)}%`);
   const fmtZ = v => na(v, x => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}`);
-  const fmtCompact = v => Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : String(v);
   const mk = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
   let curKey = CONTRACTS[0].key, priceChart = null, pctChart = null, zChart = null, charts = [], hoverIdx = null, isLog = true;
   const rows = () => MARKETS[curKey] || [];
@@ -135,7 +138,7 @@ if (CONTRACTS.length && (MARKETS[CONTRACTS[0].key] || []).length) {
   }
   if (typeof Chart !== 'undefined') {
     const grid = { color: 'rgba(255,255,255,0.08)' }, ticks = { color: '#9ca3af', maxTicksLimit: 12 };
-    const pinW = w => a => { a.width = w; }, pinL = pinW(62), pinR = pinW(74);
+    const pinL = a => { a.width = 62; };
     const dashLine = (ctx, x1, y1, x2, y2, color, dash) => {
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash(dash);
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
@@ -172,14 +175,10 @@ if (CONTRACTS.length && (MARKETS[CONTRACTS[0].key] || []).length) {
         },
       });
     };
-    priceChart = chart('price-chart', [
-      line(meta().index, '#38bdf8', { yAxisID: 'y' }),
-      line('Open Interest', '#9ca3af', { yAxisID: 'y1', borderWidth: 1.1 }),
-    ], {
+    priceChart = chart('price-chart', [line(meta().index, '#38bdf8')], {
       y: { type: 'logarithmic', position: 'left', afterFit: pinL, afterBuildTicks: logTicks, grid, ticks: { ...ticks, color: '#38bdf8', includeBounds: false, callback: v => Number(v).toLocaleString('en-US') } },
-      y1: { type: 'linear', position: 'right', afterFit: pinR, grid: { drawOnChartArea: false }, ticks: { ...ticks, color: '#9ca3af', callback: fmtCompact } },
     });
-    const singleScales = { y: { ticks, grid, afterFit: pinL }, y1: { display: true, position: 'right', grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: pinR } };
+    const singleScales = { y: { ticks, grid, afterFit: pinL } };
     pctChart = chart('pct-chart', [
       line('Leveraged Funds Net (% OI)', '#f59e0b'),
       line('Asset Managers Net (% OI)', '#2ecc71'),
@@ -212,7 +211,7 @@ if (CONTRACTS.length && (MARKETS[CONTRACTS[0].key] || []).length) {
       const labels = sub.map(r => r.date);
       priceChart.data.datasets[0].label = meta().index;
       Object.assign(priceChart.options.scales.y, { type: isLog ? 'logarithmic' : 'linear', afterBuildTicks: isLog ? logTicks : undefined });
-      setData(priceChart, labels, [sub.map(r => r.price), sub.map(r => r.oi)]);
+      setData(priceChart, labels, [sub.map(r => r.price)]);
       setData(pctChart, labels, [sub.map(r => r.lev_pct * 100), sub.map(r => r.am_pct * 100)]);
       setData(zChart, labels, [sub.map(r => r.lev_z), sub.map(r => r.am_z)]);
     }

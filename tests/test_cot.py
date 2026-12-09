@@ -109,7 +109,7 @@ def test_derive_metrics_holiday_fallback_and_zscore(monkeypatch: pytest.MonkeyPa
     assert out[2]["price"] is None
     # lev_pcts = [0.1, 0.2, 0.3, 0.4] -> mean 0.25, pop std sqrt(0.0125), z of 0.4 = 0.15 / sqrt(0.0125)
     assert out[3]["lev_pct"] == pytest.approx(0.4)
-    assert out[3]["lev_z"] == pytest.approx(0.15 / (0.0125 ** 0.5))
+    assert out[3]["lev_z"] == round(0.15 / (0.0125 ** 0.5), 3)
     # constant am_pct = 0.2 -> variance 0 -> z is None (no ZeroDivisionError / NaN)
     assert out[3]["am_z"] is None
 

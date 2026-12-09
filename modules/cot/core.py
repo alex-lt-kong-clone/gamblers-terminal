@@ -40,7 +40,7 @@ def _num(raw: object) -> float:
 
 
 def fetch_cftc() -> list[dict[str, object]]:
-    codes = ",".join(f"'{code}'" for _, code, *_ in config.CONTRACTS)
+    codes = ",".join(f"'{c.code}'" for c in config.CONTRACTS)
     resp = requests.get(
         config.SOURCE_URL,
         params={
@@ -59,8 +59,8 @@ def fetch_cftc() -> list[dict[str, object]]:
 
 
 def parse_cftc(raw: list[dict[str, object]]) -> dict[str, list[tuple[str, int, int, int]]]:
-    code_to_key = {code: key for key, code, *_ in config.CONTRACTS}
-    grouped: dict[str, dict[str, tuple[int, int, int]]] = {key: {} for key, *_ in config.CONTRACTS}
+    code_to_key = {c.code: c.key for c in config.CONTRACTS}
+    grouped: dict[str, dict[str, tuple[int, int, int]]] = {c.key: {} for c in config.CONTRACTS}
     for row in raw:
         key = code_to_key.get(str(row.get("cftc_contract_market_code", "")))
         if key is None:
@@ -99,7 +99,7 @@ def _nearest_close(closes: dict[str, float], iso_date: str) -> float | None:
     for lag in range(6):
         val = closes.get((d - timedelta(days=lag)).isoformat())
         if val is not None:
-            return val
+            return round(val, 2)
     return None
 
 
@@ -109,7 +109,7 @@ def _zscore(vals: list[float], idx: int, window: int) -> float | None:
     chunk = vals[idx - window + 1 : idx + 1]
     mean = sum(chunk) / window
     var = sum((x - mean) ** 2 for x in chunk) / window
-    return (vals[idx] - mean) / math.sqrt(var) if var > 0 else None
+    return round((vals[idx] - mean) / math.sqrt(var), 3) if var > 0 else None
 
 
 def derive(rows: list[tuple[str, int, int, int]], closes: dict[str, float]) -> list[Week]:
@@ -123,11 +123,11 @@ def derive(rows: list[tuple[str, int, int, int]], closes: dict[str, float]) -> l
             oi=oi,
             lev_net=lev,
             lev_chg=lev - rows[i - 1][2] if i else None,
-            lev_pct=lev_pcts[i],
+            lev_pct=round(lev_pcts[i], 4),
             lev_z=_zscore(lev_pcts, i, config.Z_WINDOW),
             am_net=am,
             am_chg=am - rows[i - 1][3] if i else None,
-            am_pct=am_pcts[i],
+            am_pct=round(am_pcts[i], 4),
             am_z=_zscore(am_pcts, i, config.Z_WINDOW),
         ))
     return out
@@ -135,9 +135,7 @@ def derive(rows: list[tuple[str, int, int, int]], closes: dict[str, float]) -> l
 
 def compute() -> dict[str, object]:
     parsed = parse_cftc(fetch_cftc())
-    markets: dict[str, list[Week]] = {}
-    for key, _, _, ticker, _ in config.CONTRACTS:
-        markets[key] = derive(parsed[key], fetch_closes(ticker))
+    markets = {c.key: derive(parsed[c.key], fetch_closes(c.ticker)) for c in config.CONTRACTS}
     latest = {key: rows[-1] for key, rows in markets.items()}
     as_of = max(row["date"] for row in latest.values())
     return {"markets": markets, "latest": latest, "as_of": as_of}
