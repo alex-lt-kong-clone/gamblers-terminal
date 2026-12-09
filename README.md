@@ -29,30 +29,21 @@ extra replicas).
 open `?token=<uuid>` once for a cookie. **Add a module**: drop a package under
 `modules/` exposing `MODULE`.
 
-## Tests
 
+## Environment
+
+- Regenerate `uv.lock` and update `./.venv` after editing `pyproject.toml`:
 ```bash
-uv sync --locked && uv run --no-sync pytest
+uv sync
 ```
 
-## Dependencies
-
-Regenerate `uv.lock` after editing `pyproject.toml`:
-
-```bash
-uv lock
-```
-
-`pyproject.toml` sets `exclude-newer = "14 days"` as a supply-chain cooldown.
-To exempt an urgent security fix for a single package:
-
-```bash
-uv lock --upgrade-package <pkg> --exclude-newer-package <pkg>=false
-```
-
-## Update
-
+- Deploy to a new server
 ```bash
 git pull
 uv sync --locked --no-dev
+```
+
+- run `pytest`
+```bash
+uv sync --locked && uv run --no-sync pytest
 ```
