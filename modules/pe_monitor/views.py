@@ -8,7 +8,6 @@ from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from datetime import date, timedelta
 from functools import lru_cache
-from pathlib import Path
 from typing import Any, cast
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -19,10 +18,9 @@ from core.module import make_templates, periodic_job
 from . import config, scheduler, storage
 
 SLUG = "pe-monitor"
-_HERE = Path(__file__).resolve().parent
 
 router = APIRouter()
-templates = make_templates(_HERE / "templates")
+templates = make_templates(__file__)
 
 
 @lru_cache(maxsize=1)
