@@ -1,12 +1,7 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Δ Forward P/E</title>
-{% include "_favicon.html" %}
-<meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="/static/terminal.css">
+{% extends "base.html" %}
+{% set topbar_path = [("P/E Monitor", home_url), ("Δ Fwd P/E", None)] %}
+{% set full_width = true %}
+{% block head %}
 <script src="{{ url_for('pe_monitor_static', path='ag-grid-community.min.js') }}"></script>
 <script src="{{ url_for('pe_monitor_static', path='grid-prefs.js') }}"></script>
 <style>
@@ -65,11 +60,8 @@ body{padding:0 1rem 3rem}
 .formula .up{color:var(--up)}
 .formula .down{color:var(--down)}
 </style>
-</head>
-<body>
-{% set topbar_path = [("P/E Monitor", home_url), ("Δ Fwd P/E", None)] %}
-{% include "_topbar.html" %}
-
+{% endblock %}
+{% block content %}
 <div class="toolbar">
   <h2>Change over period <span class="ts" id="meta"></span></h2>
   <div class="toolbar-right">
@@ -240,5 +232,4 @@ async function loadDelta() {
   await loadDelta();
 })();
 </script>
-</body>
-</html>
+{% endblock %}
