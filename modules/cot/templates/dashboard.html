@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% set topbar_path = [("CFTC COT", None)] %}
+{% set status_fn = "CFTC-COT" %}
+{% macro pct_z(pct, z) -%}
+{%- set p = "{:+.1%}".format(pct).replace("-", "−") -%}
+{%- if z is not none and z|abs >= extreme_z %}<b class="amber">{{ p }} (Z {{ "{:+.1f}".format(z).replace("-", "−") }})</b>{% else %}{{ p }}{% endif -%}
+{%- endmacro %}
+{% block head %}
+<script src="/static/chart.umd.js"></script>
+<style>
+.term { max-width: 1040px; }
+td:nth-child(n+2), th:nth-child(n+2) { text-align: right; }
+</style>
+{% endblock %}
+{% block content %}
+  <div class="term-subbar">CFTC Traders in Financial Futures (Combined) · E-mini S&amp;P 500 &amp; Nasdaq-100</div>
+
+  <div class="page-bar">
+    <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · CFTC as of {{ as_of }}{% endif %}{% if latest %}{% for c in contracts %}{% set r = latest.get(c.key) %}{% if r %} · <b>{{ c.key|upper }}</b> Lev {{ pct_z(r.lev_pct, r.lev_z) }} / AM {{ pct_z(r.am_pct, r.am_z) }}{% endif %}{% endfor %}{% endif %}{% else %}No data yet. Click Refresh.{% endif %}</p>
+    <div class="page-actions"><button id="refresh-btn">Refresh</button></div>
+  </div>
+  {% if stale or last_error %}
+  <p class="notes warn">&#9888; Data may be stale{% if last_error %} &mdash; {{ last_error }}{% endif %}.</p>
+  {% endif %}
+
+  {% if latest %}
+  <div class="chart-stack">
+    <div class="range-bar">
+      <div class="range-head">
+        <div class="btn-group" id="market-btns">
+          {% for c in contracts %}
+          <button type="button" data-market="{{ c.key }}"{% if loop.first %} class="active" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ c.name }}</button>
+          {% endfor %}
+        </div>
+        <span id="range-label"></span>
+        <div class="btn-group">
+          <button type="button" id="scale-toggle" class="active" aria-pressed="true" title="Toggle logarithmic / linear price scale">Log</button>
+          <button type="button" id="range-1y">1Y</button>
+          <button type="button" id="range-3y">3Y</button>
+          <button type="button" id="range-5y">5Y</button>
+          <button type="button" id="range-10y">10Y</button>
+          <button type="button" id="range-all">All</button>
+        </div>
+      </div>
+      <div class="range-track">
+        <div class="range-fill" id="range-fill"></div>
+        <input type="range" id="range-start" aria-label="Start week">
+        <input type="range" id="range-end" aria-label="End week">
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="price-chart"></canvas></div>
+    <div class="chart-box"><canvas id="pct-chart"></canvas></div>
+    <div class="chart-box"><canvas id="z-chart"></canvas></div>
+  </div>
+
+  <div class="table-wrap">
+  <table>
+  <thead>
+    <tr><th>Date</th><th id="price-col">S&amp;P 500</th><th>Open Int.</th><th>Lev Net</th><th>Lev &Delta;1W</th><th>Lev % OI</th><th>Lev 3Y Z</th><th>AM Net</th><th>AM &Delta;1W</th><th>AM % OI</th><th>AM 3Y Z</th></tr>
+  </thead>
+  <tbody id="rows-body"></tbody>
+  </table>
+  </div>
+  {% endif %}
+
+  <p class="notes">
+    Source: <a href="https://publicreporting.cftc.gov/stories/s/Traders-in-Financial-Futures-Futures-and-Options-C/yw9f-hn96" target="_blank" rel="noopener">CFTC Traders in Financial Futures (Futures &amp; Options Combined)</a> (Tuesday positions, published Friday 3:30&nbsp;pm ET) and S&amp;P 500 / Nasdaq-100 daily closes via Yahoo Finance.
+    Net % OI = (Long &minus; Short) / Open Interest; 3Y Z-score uses a trailing 156-week window (&plusmn;{{ extreme_z }}&sigma; dashed guides).
+  </p>
+{% endblock %}
+{% block scripts %}
+<script src="/static/terminal.js"></script>
+<script>
+const MARKETS = {{ markets|tojson }};
+const CONTRACTS = {{ contracts|tojson }};
+const EXTREME_Z = {{ extreme_z }};
+GT.initPage("{{ api_base }}");
+if (CONTRACTS.length && (MARKETS[CONTRACTS[0].key] || []).length) {
+  const tbody = document.getElementById('rows-body'), priceCol = document.getElementById('price-col');
+  const na = (v, fn) => v === null ? 'n/a' : fn(v);
+  const fmtInt = v => Math.round(v).toLocaleString('en-US');
+  const fmtSigned = v => na(v, x => `${x >= 0 ? '+' : '−'}${fmtInt(Math.abs(x))}`);
+  const fmtPct = v => na(v, x => `${x >= 0 ? '+' : '−'}${(Math.abs(x) * 100).toFixed(1)}%`);
+  const fmtZ = v => na(v, x => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}`);
+  const mk = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
+  let curKey = CONTRACTS[0].key, pctChart = null, zChart = null;
+  const meta = () => CONTRACTS.find(c => c.key === curKey);
+  const cg = GT.createChartGroup((c, dash) => {
+    if (c !== pctChart && c !== zChart) return;
+    const { ctx, chartArea: a, scales: { y } } = c;
+    const levels = c === zChart
+      ? [[0, 'rgba(215,221,228,0.45)'], [EXTREME_Z, 'rgba(255,158,27,0.55)'], [-EXTREME_Z, 'rgba(255,158,27,0.55)']]
+      : [[0, 'rgba(215,221,228,0.45)']];
+    for (const [val, color] of levels) {
+      const py = y.getPixelForValue(val);
+      if (py >= a.top && py <= a.bottom) dash(ctx, a.left, py, a.right, py, color, [4, 4]);
+    }
+  });
+  const pinL = cg.pinW(62), singleScales = { y: { ticks: cg.ticks, grid: cg.grid, afterFit: pinL } };
+  const priceChart = cg.add('price-chart', [cg.line(meta().index, '#38bdf8')], {
+    y: { type: 'logarithmic', position: 'left', afterFit: pinL, afterBuildTicks: GT.logTicks, grid: cg.grid, ticks: { ...cg.ticks, color: '#38bdf8', includeBounds: false, callback: v => Number(v).toLocaleString('en-US') } },
+  });
+  pctChart = cg.add('pct-chart', [cg.line('Leveraged Funds Net (% OI)', '#f59e0b'), cg.line('Asset Managers Net (% OI)', '#2ecc71')], singleScales);
+  zChart = cg.add('z-chart', [cg.line('Leveraged Funds 3Y Z', '#f59e0b'), cg.line('Asset Managers 3Y Z', '#2ecc71')], singleScales);
+  const range = GT.bindRange({
+    getRows: () => MARKETS[curKey] || [], dateKey: 'date', unit: 'weeks', defaultSpan: 260,
+    presets: [['range-1y', 52], ['range-3y', 156], ['range-5y', 260], ['range-10y', 520], ['range-all', null]],
+    onRender(sub, isLog) {
+      cg.clearHover();
+      priceCol.textContent = meta().index;
+      if (cg.charts.length) {
+        const labels = sub.map(r => r.date);
+        priceChart.data.datasets[0].label = meta().index;
+        Object.assign(priceChart.options.scales.y, { type: isLog ? 'logarithmic' : 'linear', afterBuildTicks: isLog ? GT.logTicks : undefined });
+        cg.setData(priceChart, labels, [sub.map(r => r.price)]);
+        cg.setData(pctChart, labels, [sub.map(r => r.lev_pct * 100), sub.map(r => r.am_pct * 100)]);
+        cg.setData(zChart, labels, [sub.map(r => r.lev_z), sub.map(r => r.am_z)]);
+      }
+      const zCls = z => z !== null && Math.abs(z) >= EXTREME_Z ? 'amber' : '';
+      tbody.replaceChildren(...sub.slice().reverse().map(r => {
+        const tr = document.createElement('tr');
+        const cells = [
+          [r.date, ''],
+          [na(r.price, v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })), ''],
+          [fmtInt(r.oi), ''],
+          [fmtSigned(r.lev_net), ''], [fmtSigned(r.lev_chg), ''], [fmtPct(r.lev_pct), ''], [fmtZ(r.lev_z), zCls(r.lev_z)],
+          [fmtSigned(r.am_net), ''], [fmtSigned(r.am_chg), ''], [fmtPct(r.am_pct), ''], [fmtZ(r.am_z), zCls(r.am_z)],
+        ];
+        cells.forEach(([t, cls], i) => {
+          const td = mk('td', i ? t : '', cls);
+          if (!i) td.appendChild(mk('code', t));
+          tr.appendChild(td);
+        });
+        return tr;
+      }));
+    },
+  });
+  for (const btn of document.querySelectorAll('#market-btns button')) {
+    btn.onclick = () => {
+      curKey = btn.dataset.market;
+      for (const b of document.querySelectorAll('#market-btns button')) {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      }
+      range.reapply();
+    };
+  }
+}
+</script>
+{% endblock %}
