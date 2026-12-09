@@ -51,8 +51,8 @@ window.GT = (() => {
       hoverIdx = idx;
       for (const c of charts) {
         if (c === src) continue;
-        const active = idx === null ? [] : c.data.datasets.map((_, di) => ({ datasetIndex: di, index: idx })).filter(el => c.isDatasetVisible(el.datasetIndex));
-        const pos = idx === null ? { x: 0, y: 0 } : { x: c.scales.x.getPixelForValue(idx), y: (c.chartArea.top + c.chartArea.bottom) / 2 };
+        const active = idx === null || idx >= c.data.labels.length ? [] : c.data.datasets.map((_, di) => ({ datasetIndex: di, index: idx })).filter(el => c.isDatasetVisible(el.datasetIndex) && c.data.datasets[el.datasetIndex].data[idx] != null);
+        const pos = !active.length ? { x: 0, y: 0 } : { x: c.scales.x.getPixelForValue(idx), y: (c.chartArea.top + c.chartArea.bottom) / 2 };
         c.setActiveElements(active);
         c.tooltip.setActiveElements(active, pos);
         c.update('none');
