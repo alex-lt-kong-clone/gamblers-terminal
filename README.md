@@ -7,7 +7,6 @@ One FastAPI app: a landing page mounting each tool as a self-contained **module*
 |---|---|---|
 | P/E Monitor | `/pe-monitor` | Forward & TTM P/E watchlist. |
 | Pyramiding Calculator | `/averaging-calc` | Shares to add to move a position's P/L% to a target. |
-| AI Ratios | `/ai-ratios` | S&P 500 AI-exposure share. |
 | Margin Debt | `/margin-debt` | FINRA monthly margin debt and leverage regimes vs. S&P 500, Nasdaq-100, and Baa–10Y spreads. |
 | Crypto Tracker | `/crypto-tracker` | Multi-asset crypto portfolio TWR / MWR / CAGR from on-chain flows. |
 
@@ -30,30 +29,21 @@ extra replicas).
 open `?token=<uuid>` once for a cookie. **Add a module**: drop a package under
 `modules/` exposing `MODULE`.
 
-## Tests
 
+## Environment
+
+- Regenerate `uv.lock` and update `./.venv` after editing `pyproject.toml`:
 ```bash
-uv sync --locked && uv run --no-sync pytest
+uv sync
 ```
 
-## Dependencies
-
-Regenerate `uv.lock` after editing `pyproject.toml`:
-
-```bash
-uv lock
-```
-
-`pyproject.toml` sets `exclude-newer = "14 days"` as a supply-chain cooldown.
-To exempt an urgent security fix for a single package:
-
-```bash
-uv lock --upgrade-package <pkg> --exclude-newer-package <pkg>=false
-```
-
-## Update
-
+- Deploy to a new server
 ```bash
 git pull
 uv sync --locked --no-dev
+```
+
+- run `pytest`
+```bash
+uv run --locked pytest
 ```
