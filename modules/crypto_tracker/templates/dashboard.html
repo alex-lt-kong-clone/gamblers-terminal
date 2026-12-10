@@ -15,8 +15,6 @@ tfoot td { font-weight: 700; color: var(--amber); background: var(--panel-2); bo
 .returns td:first-child { color: var(--amber); font-weight: 700; }
 .grids { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 @media (max-width: 640px) { .grids { grid-template-columns: 1fr; } }
-.notes { color: var(--muted); font-size: 11px; margin: 12px 2px 0; line-height: 1.6; }
-.warn { color: var(--yellow); }
 </style>
 {% endblock %}
 {% block content %}
@@ -24,7 +22,7 @@ tfoot td { font-weight: 700; color: var(--amber); background: var(--panel-2); bo
 
   <div class="page-bar">
     <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · prices as of {{ as_of }}{% endif %}{% else %}No data yet — first computation runs in the background.{% endif %}</p>
-    <div class="page-actions"><button id="refresh-btn" onclick="refresh()">Refresh</button></div>
+    <div class="page-actions"><button id="refresh-btn">Refresh</button></div>
   </div>
   {% if last_error %}
   <p class="notes warn">&#9888; {{ last_error }}.</p>
@@ -77,21 +75,6 @@ tfoot td { font-weight: 700; color: var(--amber); background: var(--panel-2); bo
   </p>
 {% endblock %}
 {% block scripts %}
-<script>
-const API_BASE = "{{ api_base }}";
-async function refresh() {
-  const btn = document.getElementById('refresh-btn');
-  btn.disabled = true; btn.textContent = 'Computing…';
-  try { await fetch(API_BASE + '/refresh', {method: 'POST'}); location.reload(); }
-  finally { btn.disabled = false; btn.textContent = 'Refresh'; }
-}
-const el = document.getElementById('ts');
-if (el) {
-  const d = new Date(el.dataset.ts);
-  const off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-';
-  const oh = String(Math.floor(Math.abs(off)/60)).padStart(2,'0');
-  const om = String(Math.abs(off)%60).padStart(2,'0');
-  el.textContent = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0')+sign+oh+':'+om;
-}
-</script>
+<script src="/static/terminal.js"></script>
+<script>GT.initPage("{{ api_base }}", "Computing…");</script>
 {% endblock %}

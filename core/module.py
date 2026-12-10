@@ -10,6 +10,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter
@@ -64,3 +65,50 @@ def periodic_job(
         yield
     finally:
         stop.set()
+
+
+class Busy(Exception):
+    """A refresh is already in progress."""
+
+
+class StateCache:
+    """Thread-safe, single-flight in-memory cache that keeps last-good data on error."""
+
+    def __init__(
+        self,
+        name: str,
+        compute: Callable[[], dict[str, object]],
+        initial: dict[str, object],
+        *,
+        stamp_computed_at: bool = True,
+    ) -> None:
+        self._name = name
+        self._compute = compute
+        self._stamp = stamp_computed_at
+        self._log = logging.getLogger(f"modules.{name}.cache")
+        self._lock = threading.Lock()
+        self._refresh_lock = threading.Lock()
+        self._state: dict[str, object] = dict(initial)
+
+    def get(self) -> dict[str, object]:
+        with self._lock:
+            return dict(self._state)
+
+    def refresh(self) -> dict[str, object]:
+        if not self._refresh_lock.acquire(blocking=False):
+            raise Busy()
+        try:
+            result = self._compute()
+            extra: dict[str, object] = {"stale": False, "last_error": None}
+            if self._stamp:
+                extra["computed_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            with self._lock:
+                self._state.update(result, **extra)
+                return dict(self._state)
+        except Exception as e:
+            self._log.warning("%s: refresh failed (%s)", self._name, e)
+            with self._lock:
+                self._state.update(stale=True, last_error=f"refresh failed: {e}")
+                return dict(self._state)
+        finally:
+            self._refresh_lock.release()
