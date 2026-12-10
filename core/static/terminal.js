@@ -96,7 +96,13 @@ window.GT = (() => {
 
   function bindRange({ getRows, dateKey, unit, presets, defaultSpan, onRender }) {
     const startEl = $('range-start'), endEl = $('range-end'), fillEl = $('range-fill'), labelEl = $('range-label'), scaleBtn = $('scale-toggle');
-    let isLog = true;
+    let isLog = true, activeId = (presets.find(([, n]) => n === defaultSpan) || [])[0] || null;
+    function syncPresets() {
+      for (const [id] of presets) {
+        const b = $(id), on = id === activeId;
+        b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+      }
+    }
     function apply(lo, hi) {
       const list = getRows(), maxIdx = Math.max(0, list.length - 1), gap = maxIdx ? 1 : 0;
       startEl.min = endEl.min = 0; startEl.max = endEl.max = maxIdx;
@@ -107,10 +113,11 @@ window.GT = (() => {
       fillEl.style.left = `${(lo / span) * 100}%`;
       fillEl.style.width = `${((hi - lo) / span) * 100}%`;
       labelEl.textContent = `${sub[0][dateKey]} – ${sub[sub.length - 1][dateKey]} (${sub.length} ${unit})`;
+      syncPresets();
       onRender(sub, isLog);
     }
-    startEl.oninput = () => { startEl.style.zIndex = 2; endEl.style.zIndex = 1; apply(Math.min(+startEl.value, +endEl.value - 1), +endEl.value); };
-    endEl.oninput = () => { endEl.style.zIndex = 2; startEl.style.zIndex = 1; apply(+startEl.value, Math.max(+endEl.value, +startEl.value + 1)); };
+    startEl.oninput = () => { activeId = null; startEl.style.zIndex = 2; endEl.style.zIndex = 1; apply(Math.min(+startEl.value, +endEl.value - 1), +endEl.value); };
+    endEl.oninput = () => { activeId = null; endEl.style.zIndex = 2; startEl.style.zIndex = 1; apply(+startEl.value, Math.max(+endEl.value, +startEl.value + 1)); };
     if (scaleBtn) {
       scaleBtn.onclick = () => {
         isLog = !isLog;
@@ -121,7 +128,7 @@ window.GT = (() => {
       };
     }
     for (const [id, n] of presets) {
-      $(id).onclick = () => { const len = getRows().length; apply(n === null ? 0 : Math.max(0, len - n), len - 1); };
+      $(id).onclick = () => { activeId = id; const len = getRows().length; apply(n === null ? 0 : Math.max(0, len - n), len - 1); };
     }
     const len = getRows().length;
     apply(Math.max(0, len - defaultSpan), len - 1);
