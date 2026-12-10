@@ -9,6 +9,7 @@
 <script src="/static/chart.umd.js"></script>
 <style>
 .term { max-width: 1040px; }
+.chart-box.compact { height: 200px; }
 td:nth-child(n+2), th:nth-child(n+2) { text-align: right; }
 </style>
 {% endblock %}
@@ -49,8 +50,8 @@ td:nth-child(n+2), th:nth-child(n+2) { text-align: right; }
       </div>
     </div>
     <div class="chart-box"><canvas id="price-chart"></canvas></div>
-    <div class="chart-box"><canvas id="pct-chart"></canvas></div>
     <div class="chart-box"><canvas id="z-chart"></canvas></div>
+    <div class="chart-box compact"><canvas id="pct-chart"></canvas></div>
   </div>
 
   <div class="table-wrap">
