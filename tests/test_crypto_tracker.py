@@ -259,10 +259,10 @@ def test_cli_main_handles_binance_errors(monkeypatch: pytest.MonkeyPatch) -> Non
 
 @pytest.fixture
 def restore_state() -> Iterator[None]:
-    snap = dict(cache._state)
+    snap = dict(cache._cache._state)
     yield
-    cache._state.clear()
-    cache._state.update(snap)
+    cache._cache._state.clear()
+    cache._cache._state.update(snap)
 
 
 def test_page_loads(make_app: Callable[..., FastAPI]) -> None:
@@ -278,7 +278,7 @@ def test_api_data_shape_when_empty(make_app: Callable[..., FastAPI]) -> None:
 
 
 def test_dashboard_renders_populated_state(make_app: Callable[..., FastAPI], restore_state: None) -> None:
-    cache._state.update(
+    cache._cache._state.update(
         computed_at="2024-01-01T00:00:00Z", as_of="2024-01-01", total_value=300.0,
         holdings=[{"asset": "BTC", "qty": 1.0, "price": 200.0, "value": 200.0}],
         ranges=[
@@ -294,11 +294,11 @@ def test_dashboard_renders_populated_state(make_app: Callable[..., FastAPI], res
 
 def test_refresh_409_when_busy(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
-    cache._refresh_lock.acquire()
+    cache._cache._refresh_lock.acquire()
     try:
         assert c.post("/crypto-tracker/api/refresh").status_code == 409
     finally:
-        cache._refresh_lock.release()
+        cache._cache._refresh_lock.release()
 
 
 def test_refresh_publishes_compute_result(make_app: Callable[..., FastAPI], monkeypatch: pytest.MonkeyPatch, restore_state: None) -> None:

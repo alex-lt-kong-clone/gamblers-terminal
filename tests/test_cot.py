@@ -75,7 +75,7 @@ def test_parse_cftc_rejects_invalid_inputs(
         core.parse_cftc(mutator(_valid_payload()))
 
 
-@pytest.mark.parametrize("payload", [{"error": "bad"}, [{}] * 50000], ids=["non-list", "truncated"])
+@pytest.mark.parametrize("payload", [{"error": "bad"}, [{}] * core._LIMIT], ids=["non-list", "truncated"])
 def test_fetch_cftc_rejects_bad_or_truncated_payload(monkeypatch: pytest.MonkeyPatch, payload: object) -> None:
     monkeypatch.setattr(
         "modules.cot.core.requests.get",
@@ -120,16 +120,16 @@ def test_derive_metrics_holiday_fallback_and_zscore(monkeypatch: pytest.MonkeyPa
     assert out[3]["lev_z"] == round(0.15 / (0.0125 ** 0.5), 3)
     # constant am_pct = 0.2 -> variance 0 -> z is None (no ZeroDivisionError / NaN)
     assert out[3]["am_z"] is None
-    # Regression: non-power-of-two window (156) with 0.07 must still return None, not ±1.000
-    assert core._zscore([0.07] * 156, 155, 156) is None
+    # Regression: float residue gives var > 0 for some constants (e.g. -0.0546); must be None, not ±1.0
+    assert core._zscore([-0.0546] * 156, 155, 156) is None
 
 
 @pytest.fixture
 def restore_state() -> Iterator[None]:
-    snap = dict(cache._state)
+    snap = dict(cache._cache._state)
     yield
-    cache._state.clear()
-    cache._state.update(snap)
+    cache._cache._state.clear()
+    cache._cache._state.update(snap)
 
 
 def _stub_fetches(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -162,11 +162,11 @@ def test_cache_refresh_keeps_last_good_on_error(
 
 def test_refresh_409_when_busy(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())
-    cache._refresh_lock.acquire()
+    cache._cache._refresh_lock.acquire()
     try:
         assert c.post("/cot/api/refresh").status_code == 409
     finally:
-        cache._refresh_lock.release()
+        cache._cache._refresh_lock.release()
 
 
 def test_dashboard_and_api_data(

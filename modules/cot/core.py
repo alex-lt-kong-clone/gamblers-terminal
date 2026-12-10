@@ -11,6 +11,7 @@ import yfinance as yf
 from . import config
 
 _HTTP_TIMEOUT = 20
+_LIMIT = 50000
 _DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _SELECT = ",".join((
     "report_date_as_yyyy_mm_dd",
@@ -47,13 +48,13 @@ def fetch_cftc() -> list[dict[str, object]]:
             "$select": _SELECT,
             "$where": f"cftc_contract_market_code in ({codes})",
             "$order": "report_date_as_yyyy_mm_dd ASC, cftc_contract_market_code ASC",
-            "$limit": "50000",
+            "$limit": str(_LIMIT),
         },
         timeout=_HTTP_TIMEOUT,
     )
     resp.raise_for_status()
     data = resp.json()
-    if not isinstance(data, list) or len(data) >= 50000:
+    if not isinstance(data, list) or len(data) >= _LIMIT:
         raise ValueError("unexpected or truncated CFTC JSON payload")
     return data
 
