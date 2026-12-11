@@ -387,7 +387,7 @@ def _hide_nonpositive_pe(row: dict[str, Any]) -> dict[str, Any]:
     """A P/E is a meaningful multiple only when positive; a non-positive value (a
     trailing or forecast loss) reads as undefined. The chart enforces this via
     interpolation; the latest-snapshot grid enforces it here."""
-    for c in ("ttm_pe", "forward_pe", "forward_pe_ibes"):
+    for c in ("ttm_pe", "forward_pe", "forward_pe_ibes", "street_pe"):
         if row.get(c) is not None and row[c] <= 0:
             row[c] = None
     return row

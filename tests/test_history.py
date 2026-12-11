@@ -11,6 +11,7 @@ from modules.pe_monitor import storage
 from modules.pe_monitor.views import (
     _collapse_bucket,
     _downsample,
+    _hide_nonpositive_pe,
     _history_rows,
     _interpolate_series,
     _pick_bucket,
@@ -36,6 +37,11 @@ def test_init_db_adds_street_columns(tmp_path: Path) -> None:
     storage.append_snapshot(db, "T", {"date": "2026-01-02", "price": 20.0, "street_eps": 10.0, "street_pe": 2.0})
     got = {r["ticker"]: (r["street_eps"], r["street_pe"]) for r in storage.latest_per_ticker(db, ["T", "U"])}
     assert got == {"T": (10.0, 2.0), "U": (None, None)}
+
+
+def test_hide_nonpositive_pe_covers_street() -> None:
+    row = _hide_nonpositive_pe({"ttm_pe": 9.0, "street_pe": -2.0})
+    assert row == {"ttm_pe": 9.0, "street_pe": None}
 
 
 def test_history_fills_window_start_gap() -> None:
