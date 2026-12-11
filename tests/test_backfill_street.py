@@ -37,6 +37,7 @@ def test_build_street_rows_gap_loss_and_existing() -> None:
     rows: list[dict[str, Any]] = [
         {"date": "2025-10-20", "street_eps": None},
         {"date": "2025-10-21", "street_eps": 99.0},   # already populated -> skipped
+        {"date": "2025-10-22", "street_eps": None, "last_crawl_at": "2025-10-22T14:41:30+08:00"},  # live -> skipped
         {"date": "2026-04-21", "street_eps": None},   # gap window -> skipped
         {"date": "2027-01-21", "street_eps": None},   # loss window -> street_pe None
     ]

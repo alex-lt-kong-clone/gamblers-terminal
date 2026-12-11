@@ -26,6 +26,7 @@ from modules.pe_monitor import config, fetcher, storage  # noqa: E402
 MAX_DAYS = 5 * 365
 MAX_QUARTER_GAP_DAYS = 150
 PRICE_TOLERANCE_DAYS = 14
+LIVE_COLS = ("forward_pe", "analyst_count", "last_crawl_at")
 
 
 def parse_days(value: str) -> int:
@@ -49,8 +50,10 @@ def build_street_rows(
     quarters: list[tuple[date, float]],
     bars: pd.DataFrame,
 ) -> list[dict[str, Any]]:
-    """Build additive `street_*` updates for existing rows lacking `street_eps`."""
-    todo = [r for r in existing_rows if r.get("street_eps") is None]
+    """Build additive `street_*` updates for session-dated history rows lacking
+    `street_eps`; live snapshots are +08:00-dated, so a same-date close misaligns."""
+    todo = [r for r in existing_rows
+            if r.get("street_eps") is None and all(r.get(c) is None for c in LIVE_COLS)]
     if not todo or len(quarters) < 4 or bars.empty:
         return []
     idx = pd.DatetimeIndex([r["date"] for r in todo])
