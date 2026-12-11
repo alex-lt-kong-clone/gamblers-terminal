@@ -43,12 +43,6 @@ def street_ttm_quarters(yt: yf.Ticker) -> list[float] | None:
         return None
 
 
-def street_ttm_eps(yt: yf.Ticker) -> float | None:
-    """Sum of the last 4 quarterly 'Reported EPS' (street basis), or None."""
-    qs = street_ttm_quarters(yt)
-    return sum(qs) if qs is not None else None
-
-
 class YfinanceFetcher:
     """Yahoo Finance fetcher. Live snapshot from `.info`; historical TTM P/E
     rebuilt from quarterly EPS calibrated to the live trailingEps value."""
@@ -255,9 +249,8 @@ class KrxFetcher:
         snap = self._base.fetch_pe(ticker)
 
         if snap.get("trailing_eps") is None:
-            ttm_eps = snap.get("street_eps")
-            if ttm_eps is None:
-                ttm_eps = street_ttm_eps(yf.Ticker(ticker))
+            if (ttm_eps := snap.get("street_eps")) is None and (qs := street_ttm_quarters(yf.Ticker(ticker))):
+                ttm_eps = sum(qs)
             if ttm_eps is not None:
                 snap["trailing_eps"] = ttm_eps
                 if snap.get("price") and ttm_eps > 0:
