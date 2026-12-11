@@ -23,12 +23,15 @@ def test_earnings_estimate_fields(monkeypatch: pytest.MonkeyPatch, ccy: str, fin
 
 @pytest.mark.parametrize("ccy, fin, eps, want", [
     ("USD", "USD", [4.0, 3.0, None, 2.0, 1.0, 9.0], (10.0, "[1.0, 2.0, 3.0, 4.0]", 2.0)),
+    ("CNY", "CNY", [4.0, 3.0, None, 2.0, 1.0, 9.0], (10.0, "[1.0, 2.0, 3.0, 4.0]", 2.0)),
     ("USD", "USD", [-5.0, 1.0, 1.0, 1.0], (-2.0, "[1.0, 1.0, 1.0, -5.0]", None)),
     ("USD", "USD", [1.0, 2.0, 3.0], (None, None, None)),
     ("HKD", "CNY", [1.0, 2.0, 3.0, 4.0], (None, None, None)),
     ("USD", "CNY", [1.0, 2.0, 3.0, 4.0], (None, None, None)),
-], ids=["sum", "loss", "under-4q", "hkd-cny", "usd-cny"])
-def test_street_fields(monkeypatch: pytest.MonkeyPatch, ccy: str, fin: str, eps: list[float | None], want: tuple[float | None, str | None, float | None]) -> None:
+    ("GBp", "GBP", [1.0, 2.0, 3.0, 4.0], (None, None, None)),
+    (None, None, [1.0, 2.0, 3.0, 4.0], (None, None, None)),
+], ids=["sum", "cny-cny", "loss", "under-4q", "hkd-cny", "usd-cny", "gbp-subunit", "missing-ccy"])
+def test_street_fields(monkeypatch: pytest.MonkeyPatch, ccy: str | None, fin: str | None, eps: list[float | None], want: tuple[float | None, str | None, float | None]) -> None:
     calls: list[int] = []
     ed = pd.DataFrame({"Reported EPS": eps}, index=pd.date_range("2025-01-01", periods=len(eps), freq="QS")[::-1])
 
@@ -41,4 +44,20 @@ def test_street_fields(monkeypatch: pytest.MonkeyPatch, ccy: str, fin: str, eps:
         info=info, earnings_estimate=pd.DataFrame(), get_earnings_dates=get_earnings_dates))
     snap = fetcher.YfinanceFetcher().fetch_pe("T")
     assert (snap["street_eps"], snap["street_eps_q"], snap["street_pe"]) == want
-    assert bool(calls) == (ccy == fin == "USD")
+    assert bool(calls) == bool(ccy and ccy == fin)
+
+
+def test_krx_reuses_street_eps(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+    ed = pd.DataFrame({"Reported EPS": [1.0, 2.0, 3.0, 4.0]}, index=pd.date_range("2025-01-01", periods=4, freq="QS"))
+
+    def get_earnings_dates(limit: int) -> pd.DataFrame:
+        calls.append(limit)
+        return ed
+
+    info = {"currentPrice": 100.0, "currency": "KRW", "financialCurrency": "KRW"}
+    monkeypatch.setattr("modules.pe_monitor.fetcher.yf.Ticker", lambda _t: SimpleNamespace(
+        info=info, earnings_estimate=pd.DataFrame(), get_earnings_dates=get_earnings_dates))
+    snap = fetcher.get_fetcher("005930.KS").fetch_pe("005930.KS")
+    assert (snap["trailing_eps"], snap["ttm_pe"], snap["street_eps"], snap["street_pe"]) == (10.0, 10.0, 10.0, 10.0)
+    assert len(calls) == 1

@@ -101,8 +101,8 @@ class YfinanceFetcher:
         # display layers show non-positive forward P/E as N/A.
         if fwd_pe is None and price and forward_eps:
             fwd_pe = price / forward_eps
-        # Reported EPS is in the reporting currency/ADR basis; USD/USD only for now.
-        street_qs = street_ttm_quarters(yt) if trade_ccy == financial_currency == "USD" else None
+        # Reported EPS is in reporting currency; same-currency reporters only.
+        street_qs = street_ttm_quarters(yt) if trade_ccy and trade_ccy == financial_currency else None
         street_eps = sum(street_qs) if street_qs is not None else None
         street_pe = price / street_eps if price and street_eps and street_eps > 0 else None
 
@@ -254,10 +254,14 @@ class KrxFetcher:
     def fetch_pe(self, ticker: str) -> dict[str, Any]:
         snap = self._base.fetch_pe(ticker)
 
-        if snap.get("trailing_eps") is None and (ttm_eps := street_ttm_eps(yf.Ticker(ticker))) is not None:
-            snap["trailing_eps"] = ttm_eps
-            if snap.get("price") and ttm_eps > 0:
-                snap["ttm_pe"] = snap["price"] / ttm_eps
+        if snap.get("trailing_eps") is None:
+            ttm_eps = snap.get("street_eps")
+            if ttm_eps is None:
+                ttm_eps = street_ttm_eps(yf.Ticker(ticker))
+            if ttm_eps is not None:
+                snap["trailing_eps"] = ttm_eps
+                if snap.get("price") and ttm_eps > 0:
+                    snap["ttm_pe"] = snap["price"] / ttm_eps
 
         if snap.get("forward_eps") is None and snap.get("forward_pe") and snap.get("price"):
             fp = snap["forward_pe"]
