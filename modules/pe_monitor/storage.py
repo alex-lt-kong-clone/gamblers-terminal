@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS history (
     forward_eps_native REAL,
     forward_pe_ibes    REAL,
     last_crawl_at      TEXT,
+    street_eps         REAL,
+    street_pe          REAL,
     PRIMARY KEY (ticker, date)
 );
 """
@@ -30,7 +32,7 @@ ROW_COLS = (
     "date", "name", "currency", "price", "volume",
     "trailing_eps", "forward_eps", "ttm_pe", "forward_pe",
     "analyst_count", "financial_currency", "forward_eps_native",
-    "forward_pe_ibes", "last_crawl_at",
+    "forward_pe_ibes", "last_crawl_at", "street_eps", "street_pe",
 )
 
 _MIGRATIONS = (
@@ -40,6 +42,8 @@ _MIGRATIONS = (
     ("volume",             "ALTER TABLE history ADD COLUMN volume INTEGER"),
     ("forward_pe_ibes",    "ALTER TABLE history ADD COLUMN forward_pe_ibes REAL"),
     ("last_crawl_at",      "ALTER TABLE history ADD COLUMN last_crawl_at TEXT"),
+    ("street_eps",         "ALTER TABLE history ADD COLUMN street_eps REAL"),
+    ("street_pe",          "ALTER TABLE history ADD COLUMN street_pe REAL"),
 )
 
 
@@ -151,6 +155,7 @@ def latest_per_ticker(db_path: str, tickers: list[str]) -> list[dict[str, Any]]:
                 "ttm_pe": None, "forward_pe": None, "analyst_count": None,
                 "financial_currency": None, "forward_eps_native": None,
                 "forward_pe_ibes": None, "last_crawl_at": None,
+                "street_eps": None, "street_pe": None,
             })
     return result
 

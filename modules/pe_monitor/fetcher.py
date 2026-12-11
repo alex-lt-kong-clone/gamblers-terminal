@@ -84,6 +84,9 @@ class YfinanceFetcher:
         # display layers show non-positive forward P/E as N/A.
         if fwd_pe is None and price and forward_eps:
             fwd_pe = price / forward_eps
+        # Reported EPS is in the reporting currency/ADR basis; USD/USD only for now.
+        street_eps = street_ttm_eps(yt) if trade_ccy == financial_currency == "USD" else None
+        street_pe = price / street_eps if price and street_eps and street_eps > 0 else None
 
         return {
             "date": date.today().isoformat(),
@@ -99,6 +102,8 @@ class YfinanceFetcher:
             "financial_currency": financial_currency,
             "forward_eps_native": forward_eps_native,
             "last_crawl_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "street_eps": street_eps,
+            "street_pe": street_pe,
         }
 
     def backfill_history(self, ticker: str, days: int) -> tuple[list[dict[str, Any]], str]:
