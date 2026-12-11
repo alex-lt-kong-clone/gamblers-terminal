@@ -942,7 +942,7 @@ function initPanelSplitter() {
 function initPeFormulaPopover() {
   const PROV = {
     ttm_pe:     {label: "TTM",    eps: "trailing_eps", epsUrl: Y.stats,    peUrl: Y.stats, meta: () => ""},
-    forward_pe: {label: "Fwd",    eps: "forward_eps",  epsUrl: Y.analysis, peUrl: Y.stats,
+    forward_pe: {label: "Fwd",    eps: "forward_eps",  epsUrl: Y.analysis, peUrl: Y.stats, native: true,
                  meta: r => `AnalystCount: ${linkCell(fmtInt(r.analyst_count), Y.analysis(r.ticker))}`},
     street_pe:  {label: "Street", eps: "street_eps",   epsUrl: Y.analysis, peUrl: null,
                  meta: r => `Σ last 4 quarters' ${linkCell("Reported EPS", Y.analysis(r.ticker))} (street basis)`},
@@ -957,14 +957,14 @@ function initPeFormulaPopover() {
     e.preventDefault();
     const row = gridApi?.getRowNode(a.dataset.ticker)?.data;
     if (!row) return;
-    const p = PROV[a.dataset.field], isFwd = a.dataset.field === "forward_pe";
+    const p = PROV[a.dataset.field];
     const eps = row[p.eps];
     const pe = row[a.dataset.field];
     const calc = eps ? row.price / eps : null;
     const peLink = p.peUrl ? linkCell(fmt(pe), p.peUrl(row.ticker)) : fmt(pe);
     const mismatch = pe != null && (calc == null || Math.abs(calc - pe) / pe > 0.02);
     const rhs = mismatch ? `= ${fmt(calc)} <span class="crawl-warn">(shown ${peLink} ⚠)</span>` : `= ${peLink}`;
-    const native = isFwd && row.forward_eps_native != null
+    const native = p.native && row.forward_eps_native != null
       ? ` <span class="ccy-native">(${fmtPrice(row.forward_eps_native, row.financial_currency)})</span>` : "";
     pop.querySelector(".prov-title").textContent = `${row.ticker} · ${p.label} P/E`;
     pop.querySelector(".prov-formula").innerHTML = `${linkCell(fmt(row.price), Y.quote(row.ticker))} / ` +
