@@ -23,6 +23,15 @@ class DataFetcher(Protocol):
     def backfill_history(self, ticker: str, days: int) -> tuple[list[dict[str, Any]], str]: ...
 
 
+def street_ttm_eps(yt: yf.Ticker) -> float | None:
+    """Sum of the last 4 quarterly 'Reported EPS' (street basis), or None."""
+    try:
+        eps = yt.get_earnings_dates(limit=8).dropna(subset=["Reported EPS"]).sort_index()["Reported EPS"]
+        return float(eps.iloc[-4:].sum()) if len(eps) >= 4 else None
+    except Exception:
+        return None
+
+
 class YfinanceFetcher:
     """Yahoo Finance fetcher. Live snapshot from `.info`; historical TTM P/E
     rebuilt from quarterly EPS calibrated to the live trailingEps value."""
@@ -221,18 +230,10 @@ class KrxFetcher:
     def fetch_pe(self, ticker: str) -> dict[str, Any]:
         snap = self._base.fetch_pe(ticker)
 
-        if snap.get("trailing_eps") is None:
-            try:
-                ed = yf.Ticker(ticker).get_earnings_dates(limit=8)
-                if ed is not None and not ed.empty:
-                    ed = ed.dropna(subset=["Reported EPS"]).sort_index()
-                    if len(ed) >= 4:
-                        ttm_eps = float(ed["Reported EPS"].iloc[-4:].sum())
-                        snap["trailing_eps"] = ttm_eps
-                        if snap.get("price") and ttm_eps > 0:
-                            snap["ttm_pe"] = snap["price"] / ttm_eps
-            except Exception:  # noqa: S110
-                pass
+        if snap.get("trailing_eps") is None and (ttm_eps := street_ttm_eps(yf.Ticker(ticker))) is not None:
+            snap["trailing_eps"] = ttm_eps
+            if snap.get("price") and ttm_eps > 0:
+                snap["ttm_pe"] = snap["price"] / ttm_eps
 
         if snap.get("forward_eps") is None and snap.get("forward_pe") and snap.get("price"):
             fp = snap["forward_pe"]
