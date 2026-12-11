@@ -62,19 +62,23 @@ def test_build_street_rows_aligns_live_crawl_timezone() -> None:
     )
     ny = ZoneInfo("America/New_York")
     rows: list[dict[str, Any]] = [
-        # Tue 14:41 +08:00 == Tue 01:41 EST (< 09:00 open) -> Mon Jan 5 bar & quarters
-        {"date": "2026-01-06", "street_eps": None, "last_crawl_at": "2026-01-06T14:41:30+08:00"},
-        # Tue 22:30 +08:00 == Tue 09:30 EST (>= 09:00 open) -> Tue Jan 6 bar & quarters
-        {"date": "2026-01-07", "street_eps": None, "last_crawl_at": "2026-01-06T22:30:00+08:00"},
-        # Pre-live Wayback row (has forward_pe, no last_crawl_at) -> still filled on its own date
+        # Pre-live Wayback row (date < first_live_date, has forward_pe) -> stays on Jan 5
         {"date": "2026-01-05", "street_eps": None, "forward_pe": 11.0},
+        # Live-era row without last_crawl_at -> defaults to 14:41+08:00 (01:41 EST) -> Mon Jan 5
+        {"date": "2026-01-06", "street_eps": None, "forward_pe": 12.0},
+        # Intraday crawl: Tue 22:30+08:00 == Tue 09:30 EST (< 16:00 close) -> Mon Jan 5 (no lookahead)
+        {"date": "2026-01-06", "street_eps": None, "last_crawl_at": "2026-01-06T22:30:00+08:00"},
+        # Post-close crawl: Wed 05:30+08:00 == Tue 16:30 EST (>= 16:00 close) -> Tue Jan 6
+        {"date": "2026-01-07", "street_eps": None, "last_crawl_at": "2026-01-07T05:30:00+08:00"},
     ]
-    out = {r["date"]: (r["street_eps"], r["street_pe"]) for r in bs.build_street_rows(rows, quarters, bars, tz=ny)}
-    assert out == {
-        "2026-01-06": (10.0, 10.0),
-        "2026-01-07": (15.0, 10.0),
-        "2026-01-05": (10.0, 10.0),
-    }
+    out = [(r["date"], r["street_eps"], r["street_pe"])
+           for r in bs.build_street_rows(rows, quarters, bars, tz=ny, first_live_date="2026-01-06")]
+    assert out == [
+        ("2026-01-05", 10.0, 10.0),
+        ("2026-01-06", 10.0, 10.0),
+        ("2026-01-06", 10.0, 10.0),
+        ("2026-01-07", 15.0, 10.0),
+    ]
 
 
 def test_backfill_ticker_additive_and_currency_gated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
