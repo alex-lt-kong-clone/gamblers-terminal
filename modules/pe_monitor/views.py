@@ -377,7 +377,7 @@ def api_history(
         if days:
             start_date = (date.today() - timedelta(days=days)).isoformat()
 
-    rows = _history_rows(cfg["database_path"], ticker, start_date, end_date)
+    rows = display_px.merge(ticker, _history_rows(cfg["database_path"], ticker, start_date, end_date))
     latest = storage.latest_value_date(cfg["database_path"], ticker, "date")
     open_end = bool(rows) and rows[-1]["date"] == latest
     return _downsample(rows, _pick_bucket(len(rows)), open_end)

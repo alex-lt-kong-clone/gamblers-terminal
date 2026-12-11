@@ -41,6 +41,20 @@ def test_refresh_keeps_last_good_frame(monkeypatch: pytest.MonkeyPatch, tmp_path
     assert display_px._bars == {"AAA": good}
 
 
+def test_merge_swaps_bars_before_last_bar(monkeypatch: pytest.MonkeyPatch) -> None:
+    bars = pd.DataFrame({"Close": [9.0, 10.0, 11.0, 12.0], "Volume": [90, 100, 110, 120]},
+                        index=pd.DatetimeIndex(["2025-12-01", "2026-01-02", "2026-01-05", "2026-01-06"]))
+    monkeypatch.setattr(display_px, "_bars", {"T": bars})
+    fwd = {"forward_pe": 20.0, "forward_pe_interpolated": True, "forward_pe_ibes": 18.0, "forward_pe_ibes_interpolated": False}
+    rows = [{"date": d, "price": 999.0, "volume": 5, **fwd}
+            for d in ("2025-12-20", "2026-01-02", "2026-01-03", "2026-01-06", "2026-01-07")]
+    out = display_px.merge("T", rows)
+    assert [(r["price"], r["volume"]) for r in out] == [(None, None), (10.0, 100), (10.0, None), (999.0, 5), (999.0, 5)]
+    assert all({k: r[k] for k in fwd} == fwd for r in out)
+    assert type(out[1]["volume"]) is int and out[3] is rows[3] and rows[1]["price"] == 999.0
+    assert display_px.merge("ZZZ", rows) is rows
+
+
 def test_tick_refreshes_bars_after_busy_snapshot(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
 
