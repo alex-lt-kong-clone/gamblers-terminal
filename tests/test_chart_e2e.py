@@ -171,14 +171,14 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
             {ticker:'HKCO', name:'HK Co', currency:'HKD', financial_currency:'CNY', price:337.4, forward_eps:33.62, forward_eps_native:28.75, forward_pe:10.04},
             {ticker:'ZERO', name:'Zero Co', currency:'USD', financial_currency:'USD', price:50.0, forward_eps:0, forward_pe:12.5},
         ])""")
-        pop["street_cells"] = page.evaluate("['LOSS', 'HKCO'].map(t => document.querySelector("
-                                            "`.ag-row[row-id='${t}'] .ag-cell[col-id='street_pe']`).innerText)")
         page.locator("a.pe-pop-link[data-ticker='LOSS'][data-field='forward_pe']").click()
         pop["loss_formula"] = page.locator("#prov-popover .prov-formula").inner_text()
         page.keyboard.press("Escape")
         page.locator("a.pe-pop-link[data-ticker='HKCO'][data-field='forward_pe']").click()
         pop["hk_formula"] = page.locator("#prov-popover .prov-formula").inner_text()
         page.keyboard.press("Escape")
+        pop["street_cells"] = page.evaluate("['LOSS', 'HKCO'].map(t => document.querySelector("
+                                            "`.ag-row[row-id='${t}'] .ag-cell[col-id='street_pe']`).innerText)")
         page.locator("a.pe-pop-link[data-ticker='ZERO'][data-field='forward_pe']").click()
         pop["zero_formula"] = page.locator("#prov-popover .prov-formula").inner_text()
     finally:
