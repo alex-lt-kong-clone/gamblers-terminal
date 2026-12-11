@@ -37,7 +37,7 @@ def test_refresh_keeps_last_good_frame(monkeypatch: pytest.MonkeyPatch, tmp_path
     monkeypatch.setattr(display_px, "_bars", {})
     display_px.refresh(["AAA", "NONE"], db)
     display_px.refresh(["AAA"], db)
-    assert starts == ["2026-01-03", "2026-01-03"]
+    assert starts == ["2025-12-27", "2025-12-27"]
     assert display_px._bars == {"AAA": good}
 
 
