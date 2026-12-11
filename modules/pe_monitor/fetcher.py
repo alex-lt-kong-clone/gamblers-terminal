@@ -23,6 +23,16 @@ class DataFetcher(Protocol):
     def backfill_history(self, ticker: str, days: int) -> tuple[list[dict[str, Any]], str]: ...
 
 
+def fetch_daily_bars(ticker: str, start: str) -> pd.DataFrame:
+    """Split-adjusted (not dividend-adjusted) daily Close/Volume, tz-naive date index."""
+    df = yf.Ticker(ticker).history(start=start, interval="1d", auto_adjust=False)
+    df = df[df["Close"] > 0][["Close", "Volume"]]
+    if df.empty:
+        raise ValueError(f"no daily bars for {ticker}")
+    df.index = df.index.tz_localize(None).normalize()
+    return df[~df.index.duplicated(keep="last")].sort_index()
+
+
 def street_ttm_eps(yt: yf.Ticker) -> float | None:
     """Sum of the last 4 quarterly 'Reported EPS' (street basis), or None."""
     try:

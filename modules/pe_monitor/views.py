@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse
 
 from core.module import make_templates, periodic_job
 
-from . import config, scheduler, storage
+from . import config, display_px, scheduler, storage
 
 SLUG = "pe-monitor"
 
@@ -416,11 +416,13 @@ def lifespan() -> Iterator[None]:
     yield
 
 
-def scheduler_lifespan() -> AbstractContextManager[None]:
+def _tick() -> None:
     cfg = _cfg()
-    return periodic_job(
-        "pe_monitor",
-        lambda: scheduler.snapshot_all(cfg["tickers"], cfg["database_path"]),
-        cfg["fetch_interval_seconds"],
-        scheduler.Busy,
-    )
+    try:
+        scheduler.snapshot_all(cfg["tickers"], cfg["database_path"])
+    finally:
+        display_px.refresh(cfg["tickers"], cfg["database_path"])
+
+
+def scheduler_lifespan() -> AbstractContextManager[None]:
+    return periodic_job("pe_monitor", _tick, _cfg()["fetch_interval_seconds"], scheduler.Busy)
