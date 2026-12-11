@@ -148,15 +148,7 @@ def latest_per_ticker(db_path: str, tickers: list[str]) -> list[dict[str, Any]]:
         if t in by_ticker:
             result.append(by_ticker[t])
         else:
-            result.append({
-                "ticker": t, "date": None, "name": "", "currency": None,
-                "price": None, "volume": None,
-                "trailing_eps": None, "forward_eps": None,
-                "ttm_pe": None, "forward_pe": None, "analyst_count": None,
-                "financial_currency": None, "forward_eps_native": None,
-                "forward_pe_ibes": None, "last_crawl_at": None,
-                "street_eps": None, "street_pe": None,
-            })
+            result.append({"ticker": t, **dict.fromkeys(ROW_COLS), "name": ""})
     return result
 
 
