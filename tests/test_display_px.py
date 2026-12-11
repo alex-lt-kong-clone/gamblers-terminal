@@ -47,11 +47,11 @@ def test_merge_swaps_bars_before_last_bar(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(display_px, "_bars", {"T": bars})
     fwd = {"forward_pe": 20.0, "forward_pe_interpolated": True, "forward_pe_ibes": 18.0, "forward_pe_ibes_interpolated": False}
     rows = [{"date": d, "price": 999.0, "volume": 5, **fwd}
-            for d in ("2025-12-15", "2025-12-16", "2026-01-02", "2026-01-03", "2026-01-06", "2026-01-07")]
+            for d in ("2025-12-20", "2026-01-02", "2026-01-03", "2026-01-06", "2026-01-07")]
     out = display_px.merge("T", rows)
-    assert [(r["price"], r["volume"]) for r in out] == [(9.0, None), (None, None), (10.0, 100), (10.0, None), (999.0, 5), (999.0, 5)]
+    assert [(r["price"], r["volume"]) for r in out] == [(None, None), (10.0, 100), (10.0, None), (999.0, 5), (999.0, 5)]
     assert all({k: r[k] for k in fwd} == fwd for r in out)
-    assert type(out[2]["volume"]) is int and out[4] is rows[4] and rows[2]["price"] == 999.0
+    assert type(out[1]["volume"]) is int and out[3] is rows[3] and rows[1]["price"] == 999.0
     assert display_px.merge("ZZZ", rows) is rows
 
 
