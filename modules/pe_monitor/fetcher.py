@@ -1,4 +1,4 @@
-"""Data fetchers for P/E snapshots and historical backfill.
+"""Data fetchers for P/E snapshots, historical backfill and display price bars.
 
 Two backends:
 - `YfinanceFetcher`: works for everything Yahoo covers well (US, HK, TW, ADRs).
