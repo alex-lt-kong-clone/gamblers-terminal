@@ -13,7 +13,7 @@ def test_fetch_daily_bars_validates(monkeypatch: pytest.MonkeyPatch) -> None:
     raw = pd.DataFrame({"Open": 1.0, "Close": [10.0, 11.0, 9.0, float("nan")], "Volume": [1, 2, 3, 4]}, index=idx)
     monkeypatch.setattr("modules.pe_monitor.fetcher.yf.Ticker", lambda _t: SimpleNamespace(history=lambda **_k: raw))
     df = fetcher.fetch_daily_bars("T", "2026-01-01")
-    assert list(df.index.strftime("%Y-%m-%d")) == ["2026-01-02", "2026-01-05"]
+    assert df.index.equals(pd.DatetimeIndex(["2026-01-02", "2026-01-05"]))
     assert (df["Close"].tolist(), list(df.columns)) == ([9.0, 11.0], ["Close", "Volume"])
     monkeypatch.setattr("modules.pe_monitor.fetcher.yf.Ticker", lambda _t: SimpleNamespace(history=lambda **_k: yf_utils.empty_df()))
     with pytest.raises(ValueError, match="no daily bars"):
