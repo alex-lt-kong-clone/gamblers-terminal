@@ -22,7 +22,7 @@ def test_earnings_estimate_fields(monkeypatch: pytest.MonkeyPatch, ccy: str, fin
 
 
 @pytest.mark.parametrize("ccy, fin, eps, want", [
-    ("USD", "USD", [1.0, 2.0, None, 3.0, 4.0], (10.0, 2.0)),
+    ("USD", "USD", [4.0, 3.0, None, 2.0, 1.0, 9.0], (10.0, 2.0)),
     ("USD", "USD", [-5.0, 1.0, 1.0, 1.0], (-2.0, None)),
     ("USD", "USD", [1.0, 2.0, 3.0], (None, None)),
     ("HKD", "CNY", [1.0, 2.0, 3.0, 4.0], (None, None)),
@@ -30,7 +30,7 @@ def test_earnings_estimate_fields(monkeypatch: pytest.MonkeyPatch, ccy: str, fin
 ], ids=["sum", "loss", "under-4q", "hkd-cny", "usd-cny"])
 def test_street_fields(monkeypatch: pytest.MonkeyPatch, ccy: str, fin: str, eps: list[float | None], want: tuple[float | None, float | None]) -> None:
     calls: list[int] = []
-    ed = pd.DataFrame({"Reported EPS": eps}, index=pd.date_range("2025-01-01", periods=len(eps), freq="QS"))
+    ed = pd.DataFrame({"Reported EPS": eps}, index=pd.date_range("2025-01-01", periods=len(eps), freq="QS")[::-1])
 
     def get_earnings_dates(limit: int) -> pd.DataFrame:
         calls.append(limit)
