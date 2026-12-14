@@ -304,51 +304,38 @@ Chart.register(cutoffLinePlugin);
 // Shade the stretches where a line is undefined because the company was
 // loss-making (no meaningful P/E), tinted to match the line — so a missing line
 // reads as "in a loss here", not a data glitch. Drawn behind the lines.
+const Z_GUIDES = [
+  [0, "rgba(215, 221, 228, 0.45)", [4, 4]],
+  [1, "rgba(154, 163, 173, 0.30)", [2, 4]],
+  [2, "rgba(255, 158, 27, 0.55)",  [4, 4]],
+].flatMap(([v, c, d]) => (v ? [[v, c, d], [-v, c, d]] : [[v, c, d]]));
 const lossBandsPlugin = {
   id: "lossBands",
-  beforeDatasetsDraw(chart, _args, opts) {
-    const bands = opts.bands;
-    if (!bands || !bands.length) return;
-    const x = chart.scales.x, {top, bottom} = chart.chartArea, ctx = chart.ctx;
+  beforeDatasetsDraw(chart, _args, {bands = [], guides = [], emptyText} = {}) {
+    if (!bands.length && !guides.length && !emptyText) return;
+    const {ctx, chartArea: a, scales: {x, y}} = chart;
+    const vis = emptyText ? chart.data.datasets.filter((_, i) => chart.isDatasetVisible(i)) : [];
+    const empty = vis.length && !vis.some(ds => ds.data.some(p => Number.isFinite(p?.y)));
     ctx.save();
     for (const b of bands) {
       const x0 = Math.max(x.getPixelForValue(b.from), x.left);
       const x1 = Math.min(x.getPixelForValue(b.to), x.right);
-      if (x1 > x0) { ctx.fillStyle = b.color; ctx.fillRect(x0, top, x1 - x0, bottom - top); }
+      if (x1 > x0) { ctx.fillStyle = b.color; ctx.fillRect(x0, a.top, x1 - x0, a.bottom - a.top); }
     }
-    ctx.restore();
-  },
-};
-Chart.register(lossBandsPlugin);
-
-const Z_GUIDES = [
-  [0, "rgba(215, 221, 228, 0.45)", [4, 4]],
-  [1, "rgba(154, 163, 173, 0.30)", [2, 4]], [-1, "rgba(154, 163, 173, 0.30)", [2, 4]],
-  [2, "rgba(255, 158, 27, 0.55)",  [4, 4]], [-2, "rgba(255, 158, 27, 0.55)",  [4, 4]],
-];
-const hGuidesPlugin = {
-  id: "hGuides",
-  beforeDatasetsDraw(chart, _args, opts) {
-    const lines = opts.lines || [];
-    if (!lines.length && !opts.emptyText) return;
-    const {ctx, chartArea: a, scales: {y}} = chart;
-    ctx.save();
-    for (const [val, color, dash] of lines) {
+    if (empty) {
+      ctx.fillStyle = "#9aa3ad"; ctx.font = "12px 'IBM Plex Mono', monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(emptyText, (a.left + a.right) / 2, (a.top + a.bottom) / 2, Math.max(0, a.right - a.left - 8));
+    } else for (const [val, color, dash] of guides) {
       const py = y.getPixelForValue(val);
       if (py < a.top || py > a.bottom) continue;
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash(dash);
       ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke();
     }
-    const vis = chart.data.datasets.filter((_, i) => chart.isDatasetVisible(i));
-    if (opts.emptyText && vis.length && !vis.some(ds => ds.data.some(p => p && Number.isFinite(p.y)))) {
-      ctx.fillStyle = "#9aa3ad"; ctx.font = "12px 'IBM Plex Mono', monospace";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(opts.emptyText, (a.left + a.right) / 2, (a.top + a.bottom) / 2);
-    }
     ctx.restore();
   },
 };
-Chart.register(hGuidesPlugin);
+Chart.register(lossBandsPlugin);
 
 // Dark-theme Chart.js: light ticks/legend text, dim grid lines on the black canvas.
 Chart.defaults.color = "#9aa3ad";
@@ -921,8 +908,7 @@ function renderChart(ticker, xMin, xMax) {
       },
       plugins: {
         legend: {display: false},   // replaced by the shared #series-legend
-        lossBands: {bands: lossBandList},
-        hGuides: isZ ? {lines: Z_GUIDES, emptyText: `Need ≥${MIN_Z_POINTS} positive points for z-score`} : {},
+        lossBands: {bands: lossBandList, ...(isZ && {guides: Z_GUIDES, emptyText: `Need ≥${MIN_Z_POINTS} positive points for z-score`})},
         tooltip: {callbacks: {title: dateTitle, ...(isZ ? {label: c => `${c.dataset.label}: ${fmtZ(c.parsed.y)} (${fmt(c.raw?.raw)} · n=${c.dataset.$zCount})`} : {})}},
         lastValueTags: isZ ? {format: fmtZ} : {},
         cutoffLine: {date: FIRST_LIVE_DATE},

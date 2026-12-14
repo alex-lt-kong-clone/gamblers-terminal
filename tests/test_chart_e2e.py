@@ -162,7 +162,7 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
             stored: localStorage.getItem('pe-mode'),
             pressed: [btn('raw').getAttribute('aria-pressed'), btn('zscore').getAttribute('aria-pressed')],
             n: ys.length, mean: Math.abs(mean), sd, lossNull: ttm[40].y === null,
-            guides: inst.pe.options.plugins.hGuides.lines.length,
+            guides: inst.pe.options.plugins.lossBands.guides.length,
             constNull: logZPoints(constRows, 'ttm_pe').data.every(p => p.y === null),
             shortNull: logZPoints(shortRows, 'ttm_pe').data.every(p => p.y === null),
             fmt: [fmtZ(-0.001), fmtZ(1.425), fmtZ(-1.2)],
@@ -170,7 +170,7 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
           btn('raw').click();
           const rawLast = chartInstances.get('AAA').pe.data.datasets[0].data.at(-1).y;
           return {on, off: {stored: localStorage.getItem('pe-mode'), rawLast,
-                            guides: chartInstances.get('AAA').pe.options.plugins.hGuides.lines || null}};
+                            guides: chartInstances.get('AAA').pe.options.plugins.lossBands.guides || null}};
         }""")
         page.locator("a.pe-pop-link[data-ticker='AAA'][data-field='forward_pe']").click()
         pop = {
