@@ -321,6 +321,35 @@ const lossBandsPlugin = {
 };
 Chart.register(lossBandsPlugin);
 
+const Z_GUIDES = [
+  [0, "rgba(215, 221, 228, 0.45)", [4, 4]],
+  [1, "rgba(154, 163, 173, 0.30)", [2, 4]], [-1, "rgba(154, 163, 173, 0.30)", [2, 4]],
+  [2, "rgba(255, 158, 27, 0.55)",  [4, 4]], [-2, "rgba(255, 158, 27, 0.55)",  [4, 4]],
+];
+const hGuidesPlugin = {
+  id: "hGuides",
+  beforeDatasetsDraw(chart, _args, opts) {
+    const lines = opts.lines || [];
+    if (!lines.length && !opts.emptyText) return;
+    const {ctx, chartArea: a, scales: {y}} = chart;
+    ctx.save();
+    for (const [val, color, dash] of lines) {
+      const py = y.getPixelForValue(val);
+      if (py < a.top || py > a.bottom) continue;
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke();
+    }
+    const vis = chart.data.datasets.filter((_, i) => chart.isDatasetVisible(i));
+    if (opts.emptyText && vis.length && !vis.some(ds => ds.data.some(p => p && Number.isFinite(p.y)))) {
+      ctx.fillStyle = "#9aa3ad"; ctx.font = "12px 'IBM Plex Mono', monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(opts.emptyText, (a.left + a.right) / 2, (a.top + a.bottom) / 2);
+    }
+    ctx.restore();
+  },
+};
+Chart.register(hGuidesPlugin);
+
 // Dark-theme Chart.js: light ticks/legend text, dim grid lines on the black canvas.
 Chart.defaults.color = "#9aa3ad";
 Chart.defaults.borderColor = "#232a32";
@@ -893,6 +922,7 @@ function renderChart(ticker, xMin, xMax) {
       plugins: {
         legend: {display: false},   // replaced by the shared #series-legend
         lossBands: {bands: lossBandList},
+        hGuides: isZ ? {lines: Z_GUIDES, emptyText: `Need ≥${MIN_Z_POINTS} positive points for z-score`} : {},
         tooltip: {callbacks: {title: dateTitle, ...(isZ ? {label: c => `${c.dataset.label}: ${fmtZ(c.parsed.y)} (${fmt(c.raw?.raw)} · n=${c.dataset.$zCount})`} : {})}},
         lastValueTags: isZ ? {format: fmtZ} : {},
         cutoffLine: {date: FIRST_LIVE_DATE},
