@@ -472,13 +472,12 @@ function logZPoints(rows, field) {
   const mean = n ? valid.reduce((a, b) => a + b, 0) / n : 0;
   const sd = n >= MIN_Z_POINTS && Math.max(...valid) - Math.min(...valid) > 1e-9
     ? Math.sqrt(valid.reduce((a, x) => a + (x - mean) ** 2, 0) / n) : 0;
-  return {
-    $zCount: n,
-    data: rows.map((r, i) => {
-      const ok = sd > 0 && logs[i] !== null;
-      return {x: Date.parse(r.date), y: ok ? (logs[i] - mean) / sd : null, raw: ok ? r[field] : null};
-    }),
-  };
+  const lo = logs.findIndex(v => v !== null), hi = logs.findLastIndex(v => v !== null);
+  const $zMeta = sd > 0 ? `μ ${fmt(Math.exp(mean))} · ${rows[lo].date.slice(0, 7)}..${rows[hi].date.slice(0, 7)}` : "";
+  const data = rows.map((r, i) => (sd > 0 && logs[i] !== null
+    ? {x: Date.parse(r.date), y: (logs[i] - mean) / sd, raw: r[field]}
+    : {x: Date.parse(r.date), y: null, raw: null}));
+  return {$zMeta, data};
 }
 const chartInstances = new Map();
 const historyRows = new Map();   // ticker -> fetched rows for the current range
@@ -869,7 +868,7 @@ function renderChart(ticker, xMin, xMax) {
       "pe",
       {
         lossBands: {bands: lossBandList, ...(isZ && {guides: Z_GUIDES, emptyText: `Need ≥${MIN_Z_POINTS} positive points for z-score`})},
-        tooltip: {callbacks: {title: dateTitle, ...(isZ && {label: c => `${c.dataset.label}: ${fmtZ(c.parsed.y)} (${fmt(c.raw?.raw)} · n=${c.dataset.$zCount})`})}},
+        tooltip: {callbacks: {title: dateTitle, ...(isZ && {label: c => `${c.dataset.label}: ${fmtZ(c.parsed.y)} (${fmt(c.raw?.raw)} · ${c.dataset.$zMeta})`})}},
         lastValueTags: isZ ? {format: fmtZ} : {},
       },
     ),
