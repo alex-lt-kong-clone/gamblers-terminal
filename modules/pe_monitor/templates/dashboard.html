@@ -470,7 +470,7 @@ function logZPoints(rows, field) {
   const logs = rows.map(r => (Number.isFinite(r[field]) && r[field] > 0 ? Math.log(r[field]) : null));
   const valid = logs.filter(v => v !== null), n = valid.length;
   const mean = n ? valid.reduce((a, b) => a + b, 0) / n : 0;
-  const sd = n >= MIN_Z_POINTS && valid.some(x => x !== valid[0])
+  const sd = n >= MIN_Z_POINTS && Math.max(...valid) - Math.min(...valid) > 1e-9
     ? Math.sqrt(valid.reduce((a, x) => a + (x - mean) ** 2, 0) / n) : 0;
   return {
     $zCount: n,
