@@ -148,6 +148,30 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
                   after: {wrap: getComputedStyle(wrap).display, axis: dateAxis(),
                           off: volChip().classList.contains('off')}};
         }""")
+        zmode = page.evaluate("""() => {
+          const btn = m => document.querySelector(`#pe-mode .mode-btn[data-mode='${m}']`);
+          btn('zscore').click();
+          const inst = chartInstances.get('AAA');
+          const ttm = inst.pe.data.datasets[0].data;
+          const ys = ttm.map(p => p.y).filter(Number.isFinite);
+          const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
+          const sd = Math.sqrt(ys.reduce((a, x) => a + (x - mean) ** 2, 0) / ys.length);
+          const constRows = Array.from({length: 12}, (_, i) => ({date: `2024-01-${String(i + 1).padStart(2, '0')}`, ttm_pe: 15.0}));
+          const shortRows = Array.from({length: 9}, (_, i) => ({date: `2024-01-${String(i + 1).padStart(2, '0')}`, ttm_pe: 10 + i}));
+          const on = {
+            stored: localStorage.getItem('pe-mode'),
+            pressed: [btn('raw').getAttribute('aria-pressed'), btn('zscore').getAttribute('aria-pressed')],
+            n: ys.length, mean: Math.abs(mean), sd, lossNull: ttm[40].y === null,
+            guides: inst.pe.options.plugins.hGuides.lines.length,
+            constNull: logZPoints(constRows, 'ttm_pe').data.every(p => p.y === null),
+            shortNull: logZPoints(shortRows, 'ttm_pe').data.every(p => p.y === null),
+            fmt: [fmtZ(-0.001), fmtZ(1.425), fmtZ(-1.2)],
+          };
+          btn('raw').click();
+          const rawLast = chartInstances.get('AAA').pe.data.datasets[0].data.at(-1).y;
+          return {on, off: {stored: localStorage.getItem('pe-mode'), rawLast,
+                            guides: chartInstances.get('AAA').pe.options.plugins.hGuides.lines || null}};
+        }""")
         page.locator("a.pe-pop-link[data-ticker='AAA'][data-field='forward_pe']").click()
         pop = {
             "visible": page.locator("#prov-popover").is_visible(),
@@ -207,6 +231,13 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
     assert toggle["after"]["axis"]["vol"] is False, toggle
     # toggle chips are keyboard-accessible buttons (aria-pressed reflects shown state)
     assert toggle["a11y"] == {"role": "button", "pressed": "true", "tabindex": "0"}, toggle["a11y"]
+    assert zmode["on"]["stored"] == "zscore" and zmode["on"]["pressed"] == ["false", "true"], zmode
+    assert zmode["on"]["n"] == 60 and zmode["on"]["mean"] < 1e-9 and abs(zmode["on"]["sd"] - 1.0) < 1e-9, zmode
+    assert zmode["on"]["lossNull"] and zmode["on"]["guides"] == 5, zmode
+    assert zmode["on"]["constNull"] and zmode["on"]["shortNull"], zmode
+    assert zmode["on"]["fmt"] == ["0.00σ", "+1.43σ", "-1.20σ"], zmode
+    assert zmode["off"]["stored"] == "raw" and zmode["off"]["guides"] is None, zmode
+    assert abs(zmode["off"]["rawLast"] - 144.5 / 3.0) < 1e-6, zmode
     assert pop == {
         "visible": True,
         "title": "AAA · Fwd P/E",
