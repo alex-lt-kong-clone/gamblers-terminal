@@ -73,14 +73,14 @@ canvas{width:100%!important;height:100%!important}
   flex-wrap:wrap;gap:.5rem;margin-bottom:.5rem;
 }
 .charts-toolbar h2{margin:0}
-.range-selector{display:flex;gap:.2rem;flex-wrap:wrap}
-.range-btn{
+.range-selector{display:flex;gap:.2rem;flex-wrap:wrap;align-items:center}
+.range-selector button,.col-chooser-btn{
   background:transparent;color:var(--muted);border:1px solid var(--border);
   padding:.2rem .6rem;border-radius:4px;cursor:pointer;font-size:.72rem;
   font-weight:600;letter-spacing:.3px;
 }
-.range-btn:hover{background:var(--surface);color:var(--ink)}
-.range-btn.active{background:var(--accent);color:#000;border-color:var(--accent)}
+.range-selector button:hover,.col-chooser-btn:hover{background:var(--surface);color:var(--ink)}
+.range-selector button.active{background:var(--accent);color:#000;border-color:var(--accent)}
 .series-legend{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:.3rem 0 .6rem}
 .series-chip{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;
   font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink);
@@ -88,8 +88,9 @@ canvas{width:100%!important;height:100%!important}
 .series-chip .swatch{width:14px;height:3px;display:inline-block}
 .series-chip:hover{border-color:var(--border-strong)}
 .series-chip.off{opacity:.45;text-decoration:line-through}
-.panel-toggle{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:.3rem 0 .2rem}
+.panel-toggle{display:flex;gap:.35rem 10px;flex-wrap:wrap;align-items:center;margin:.3rem 0 .2rem}
 .panel-toggle .lbl{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+#pe-mode{margin-left:.5rem}
 .charts.hide-price .price-wrap,.charts.hide-pe .pe-wrap,.charts.hide-vol .vol-wrap{display:none}
 .chart-controls{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
 .date-range{display:flex;align-items:center;gap:.3rem}
@@ -111,12 +112,6 @@ canvas{width:100%!important;height:100%!important}
 }
 .summary-toolbar h2{margin:0}
 .col-chooser{position:relative}
-.col-chooser-btn{
-  background:transparent;color:var(--muted);border:1px solid var(--border);
-  padding:.2rem .6rem;border-radius:4px;cursor:pointer;font-size:.72rem;
-  font-weight:600;letter-spacing:.3px;
-}
-.col-chooser-btn:hover{background:var(--surface);color:var(--ink)}
 .col-menu{
   position:absolute;right:0;top:calc(100% + 4px);z-index:20;
   background:var(--surface);border:1px solid var(--border);
@@ -189,7 +184,15 @@ canvas{width:100%!important;height:100%!important}
       </div>
     </div>
   </div>
-  <div class="panel-toggle" id="panel-toggle"></div>
+  <div class="panel-toggle" id="panel-toggle">
+    <span class="lbl">Panels</span>
+    <span class="range-selector" id="pe-mode" role="group" aria-label="P/E scale">
+      <span class="lbl" aria-hidden="true">P/E</span>
+      <button type="button" class="active" data-mode="raw" aria-pressed="true">Raw</button>
+      <button type="button" data-mode="zscore" aria-pressed="false" title="In-window log(P/E) z-score (σ) over the selected range (min 10 points)">Z-score</button>
+    </span>
+    <span class="ts" id="pe-z-note" hidden>In-window log(P/E) σ · per-series span</span>
+  </div>
   <div class="series-legend" id="series-legend"></div>
   <p id="history-placeholder" class="empty">Check one or more tickers above to view their historical chart.</p>
   {% for t in tickers %}
@@ -213,6 +216,11 @@ const tickers = {{ tickers | tojson }};
 const FIRST_LIVE_DATE = {{ first_live_collection_date | tojson }};
 const CURRENCY_SYMBOLS = {USD:"$",HKD:"HK$",EUR:"€",GBP:"£",CNY:"¥",JPY:"¥",TWD:"NT$",KRW:"₩"};
 const fmt = v => (v == null ? "N/A" : Number(v).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+const fmtZ = (v, trim) => {
+  if (!Number.isFinite(v)) return "N/A";
+  const n = +v.toFixed(2) || 0;
+  return `${n > 0 ? "+" : ""}${trim ? n : n.toFixed(2)}σ`;
+};
 const fmtInt = v => (v == null ? "N/A" : String(Math.round(Number(v))));
 const fmtPrice = (price, currency) => {
   if (price == null) return "N/A";
@@ -291,17 +299,33 @@ Chart.register(cutoffLinePlugin);
 // Shade the stretches where a line is undefined because the company was
 // loss-making (no meaningful P/E), tinted to match the line — so a missing line
 // reads as "in a loss here", not a data glitch. Drawn behind the lines.
+const Z_GUIDES = [
+  [0, "rgba(215, 221, 228, 0.45)", [4, 4]],
+  [1, "rgba(154, 163, 173, 0.30)", [2, 4]],
+  [2, "rgba(255, 158, 27, 0.55)",  [4, 4]],
+].flatMap(([v, c, d]) => (v ? [[v, c, d], [-v, c, d]] : [[v, c, d]]));
 const lossBandsPlugin = {
   id: "lossBands",
-  beforeDatasetsDraw(chart, _args, opts) {
-    const bands = opts.bands;
-    if (!bands || !bands.length) return;
-    const x = chart.scales.x, {top, bottom} = chart.chartArea, ctx = chart.ctx;
+  beforeDatasetsDraw(chart, _args, {bands = [], guides = [], emptyText} = {}) {
+    if (!bands.length && !guides.length && !emptyText) return;
+    const {ctx, chartArea: a, scales: {x, y}} = chart;
+    const vis = emptyText ? chart.data.datasets.filter((_, i) => chart.isDatasetVisible(i)) : [];
+    const empty = vis.length && !vis.some(ds => ds.data.some(p => Number.isFinite(p?.y)));
     ctx.save();
     for (const b of bands) {
       const x0 = Math.max(x.getPixelForValue(b.from), x.left);
       const x1 = Math.min(x.getPixelForValue(b.to), x.right);
-      if (x1 > x0) { ctx.fillStyle = b.color; ctx.fillRect(x0, top, x1 - x0, bottom - top); }
+      if (x1 > x0) { ctx.fillStyle = b.color; ctx.fillRect(x0, a.top, x1 - x0, a.bottom - a.top); }
+    }
+    if (empty) {
+      ctx.fillStyle = "#9aa3ad"; ctx.font = "12px 'IBM Plex Mono', monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(emptyText, (a.left + a.right) / 2, (a.top + a.bottom) / 2, Math.max(0, a.right - a.left - 8));
+    } else for (const [val, color, dash] of guides) {
+      const py = y.getPixelForValue(val);
+      if (py < a.top || py > a.bottom) continue;
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke();
     }
     ctx.restore();
   },
@@ -318,7 +342,7 @@ Chart.defaults.font.family = "'IBM Plex Mono', monospace";
 // would overlap are nudged apart vertically.
 const lastValueTagPlugin = {
   id: "lastValueTags",
-  afterDatasetsDraw(chart) {
+  afterDatasetsDraw(chart, _args, opts) {
     if (chart.config.type !== "line") return;
     const {ctx, chartArea, scales} = chart;
     const yScale = scales.y;
@@ -332,7 +356,7 @@ const lastValueTagPlugin = {
       const last = ds.data[ds.data.length - 1];
       const yv = (last && typeof last === "object") ? last.y : last;
       if (yv == null || !Number.isFinite(yv)) return;
-      tags.push({y: yScale.getPixelForValue(yv), color: ds.borderColor, text: yv.toFixed(2), label: ds.label});
+      tags.push({y: yScale.getPixelForValue(yv), color: ds.borderColor, text: opts?.format ? opts.format(yv) : yv.toFixed(2), label: ds.label});
     });
     chart.$valueTagLabels = tags.map(t => t.label);  // exposed for the e2e regression test
     if (!tags.length) return;
@@ -370,10 +394,10 @@ function saveHidden() { localStorage.setItem("pe-hidden-series", JSON.stringify(
 // One shared legend for every per-ticker chart (small multiples). Colors mirror
 // the line datasets; clicking a chip toggles that series across all charts.
 const PE_SERIES = [
-  {label: "TTM P/E", color: "#ff9e1b"},
-  {label: "Street P/E", color: "#c084fc"},
-  {label: "Forward P/E", color: "#ff5252"},
-  {label: "Forward P/E (IBES)", color: "#2ecc71"},
+  {label: "TTM P/E",            field: "ttm_pe",          color: "#ff9e1b"},
+  {label: "Street P/E",         field: "street_pe",       color: "#c084fc"},
+  {label: "Forward P/E",        field: "forward_pe",      color: "#ff5252", flag: "forward_pe_interpolated", r: 1.5},
+  {label: "Forward P/E (IBES)", field: "forward_pe_ibes", color: "#2ecc71", flag: "forward_pe_ibes_interpolated", r: 2, dash: [5, 3]},
 ];
 // Accessible toggle chip — focusable, keyboard-operable, announced as a pressed
 // button. `on` = the series/panel it controls is currently shown.
@@ -418,11 +442,11 @@ function bottomVisiblePanel() {   // the only panel showing date labels: bottom-
   return ["vol", "pe", "price"].find(k => !hiddenPanels.has(k)) || null;
 }
 function renderPanelToggle() {
-  const el = document.getElementById("panel-toggle");
+  const el = document.getElementById("panel-toggle"), mode = document.getElementById("pe-mode");
   if (!el) return;
-  el.innerHTML = '<span class="lbl">Panels</span>';
+  el.querySelectorAll(".series-chip").forEach(c => c.remove());
   for (const p of PANELS)
-    el.appendChild(makeChip(p.label, !hiddenPanels.has(p.key), () => togglePanel(p.key)));
+    el.insertBefore(makeChip(p.label, !hiddenPanels.has(p.key), () => togglePanel(p.key)), mode);
 }
 function togglePanel(key) {
   if (hiddenPanels.has(key)) hiddenPanels.delete(key); else hiddenPanels.add(key);
@@ -430,6 +454,33 @@ function togglePanel(key) {
   applyPanelVisibility();
   renderPanelToggle();
   redrawCharts();   // rebuild so the bottom-most visible panel owns the date axis
+}
+const MIN_Z_POINTS = 10;
+let peMode = localStorage.getItem("pe-mode") === "zscore" ? "zscore" : "raw";
+function setPeMode(mode, persist = true) {
+  if (persist && mode === peMode) return;
+  peMode = mode;
+  for (const b of document.querySelectorAll("#pe-mode button")) {
+    const on = b.dataset.mode === peMode;
+    b.classList.toggle("active", on); b.setAttribute("aria-pressed", on);
+  }
+  document.getElementById("pe-z-note").hidden = peMode !== "zscore";
+  if (persist) { localStorage.setItem("pe-mode", peMode); redrawCharts(); }
+}
+function logZPoints(rows, field) {
+  const logs = rows.map(r => (Number.isFinite(r[field]) && r[field] > 0 ? Math.log(r[field]) : null));
+  const valid = logs.filter(v => v !== null), n = valid.length;
+  const mean = n ? valid.reduce((a, b) => a + b, 0) / n : 0;
+  const sd = n >= MIN_Z_POINTS && Math.max(...valid) - Math.min(...valid) > 1e-9
+    ? Math.sqrt(valid.reduce((a, x) => a + (x - mean) ** 2, 0) / n) : 0;
+  const lo = logs.findIndex(v => v !== null), hi = logs.findLastIndex(v => v !== null);
+  const $zMeta = sd > 0 ? `μ ${fmt(Math.exp(mean))} · ${rows[lo].date.slice(0, 7)}..${rows[hi].date.slice(0, 7)}` : "";
+  const data = rows.map((r, i) => (sd > 0 && logs[i] !== null
+    ? {x: Date.parse(r.date), y: (logs[i] - mean) / sd, raw: r[field]}
+    : {x: Date.parse(r.date), y: null, raw: null}));
+  const $zTag = sd > 0 ? (logs.at(-1) !== null ? ` (${fmtZ(data.at(-1).y)})` : "")
+    : (n ? (n < MIN_Z_POINTS ? ` (<${MIN_Z_POINTS} pts)` : " (flat)") : "");
+  return {$zMeta, $zTag, data};
 }
 const chartInstances = new Map();
 const historyRows = new Map();   // ticker -> fetched rows for the current range
@@ -721,11 +772,6 @@ function renderChart(ticker, xMin, xMax) {
     return;
   }
   const last = rows[rows.length - 1];
-  const streetHdr = last.street_eps != null ? ` · Street ${fmt(last.street_pe)}` : "";
-  latestEl.textContent =
-    `${last.name || ""} · ${fmtPrice(last.price, last.currency)} · ` +
-    `TTM ${fmt(last.ttm_pe)}${streetHdr} · Fwd ${fmt(last.forward_pe)} · ` +
-    `Vol ${fmtVolume(last.volume)} · ${last.date}`;
 
   priceContainer.innerHTML = `<canvas id="chart-price-${ticker}"></canvas>`;
   peContainer.innerHTML = `<canvas id="chart-${ticker}"></canvas>`;
@@ -771,7 +817,6 @@ function renderChart(ticker, xMin, xMax) {
     ...tint(lossRuns(r => r.forward_pe_ibes_loss), "rgba(46,204,113,0.13)"),             // IBES loss
   ];
 
-  const pinWidth = axis => { axis.width = Y_AXIS_WIDTH; };
   const lineStyle = {tension: 0.2, spanGaps: false, borderWidth: 1.5, pointRadius: 1.5, pointHoverRadius: 4};
   // offset:false on every chart (bar defaults to true) so a date maps to the same
   // pixel across the stacked panels. pinX pads both x-ends equally so the panel that
@@ -785,89 +830,61 @@ function renderChart(ticker, xMin, xMax) {
   const bottom = bottomVisiblePanel();
   const dateX = key => xAxis({ticks: {display: key === bottom, callback: fmtDateTick, maxRotation: 0, autoSkip: false},
                               grid: {display: false}, afterBuildTicks: s => { s.ticks = niceDateTicks(s.min, s.max); }});
+  const chartOpts = (y, xKey, plugins) => ({
+    responsive: true, maintainAspectRatio: false, interaction: {mode: "index", intersect: false},
+    scales: {y: {position: "right", afterFit: a => { a.width = Y_AXIS_WIDTH; }, ...y}, x: dateX(xKey)},
+    plugins: {legend: {display: false}, cutoffLine: {date: FIRST_LIVE_DATE}, ...plugins},
+  });
 
   // Price rides the same pinned date axis above P/E (P/E = price/EPS, so price
   // diverging from TTM P/E flags an EPS revision). Log y: equal % == equal height.
   const fmtPriceAxis = v => v.toLocaleString("en-US", {maximumFractionDigits: v >= 100 ? 0 : 2});
   const priceChart = new Chart(priceCtx, {
     type: "line",
-    data: {
-      datasets: [{label: "Price", data: pts("price"), borderColor: "#3bc9ff", backgroundColor: "#3bc9ff", ...lineStyle}],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: {mode: "index", intersect: false},
-      scales: {
-        y: {type: "logarithmic", position: "right", afterFit: pinWidth, ticks: {callback: fmtPriceAxis, maxTicksLimit: 4}},
-        x: dateX("price"),
-      },
-      plugins: {
-        legend: {display: false},
-        tooltip: {callbacks: {title: dateTitle, label: c => `Price: ${fmtPrice(c.parsed.y, last.currency)}`}},
-        cutoffLine: {date: FIRST_LIVE_DATE},
-      },
-    },
+    data: {datasets: [{label: "Price", data: pts("price"), borderColor: "#3bc9ff", backgroundColor: "#3bc9ff", ...lineStyle}]},
+    options: chartOpts(
+      {type: "logarithmic", ticks: {callback: fmtPriceAxis, maxTicksLimit: 4}},
+      "price",
+      {tooltip: {callbacks: {title: dateTitle, label: c => `Price: ${fmtPrice(c.parsed.y, last.currency)}`}}},
+    ),
   });
 
+  const isZ = peMode === "zscore";
+  const peDatasets = PE_SERIES.map(s => ({
+    ...(isZ ? logZPoints(rows, s.field) : {data: pts(s.field)}),
+    label: s.label, borderColor: s.color, backgroundColor: s.color,
+    hidden: hiddenSeries.has(s.label), ...lineStyle,
+    ...(s.dash && {borderDash: s.dash}),
+    ...(s.flag && {pointRadius: flagRadius(s.flag, s.r), pointHoverRadius: flagRadius(s.flag, 4)}),
+  }));
+  const zTag = i => peDatasets[i].$zTag || "", zSkip = i => (!peDatasets[i].$zMeta ? zTag(i) : "");
+  latestEl.textContent = [
+    last.name, fmtPrice(last.price, last.currency), `TTM ${fmt(last.ttm_pe)}${zTag(0)}`,
+    last.street_eps != null ? `Street ${fmt(last.street_pe)}${zTag(1)}` : (zSkip(1) && `Street${zSkip(1)}`),
+    `Fwd ${fmt(last.forward_pe)}${zTag(2)}`, zSkip(3) && `IBES${zSkip(3)}`, `Vol ${fmtVolume(last.volume)}`, last.date,
+  ].filter(Boolean).join(" · ");
   const peChart = new Chart(peCtx, {
     type: "line",
-    data: {
-      datasets: [
-        {label: "TTM P/E", data: pts("ttm_pe"), borderColor: "#ff9e1b", backgroundColor: "#ff9e1b", hidden: hiddenSeries.has("TTM P/E"), ...lineStyle},
-        {label: "Street P/E", data: pts("street_pe"), borderColor: "#c084fc", backgroundColor: "#c084fc", hidden: hiddenSeries.has("Street P/E"), ...lineStyle},
-        {label: "Forward P/E", data: pts("forward_pe"), borderColor: "#ff5252", backgroundColor: "#ff5252", hidden: hiddenSeries.has("Forward P/E"), ...lineStyle,
-         pointRadius: flagRadius("forward_pe_interpolated", 1.5), pointHoverRadius: flagRadius("forward_pe_interpolated", 4)},
-        {label: "Forward P/E (IBES)", data: pts("forward_pe_ibes"), borderColor: "#2ecc71", backgroundColor: "#2ecc71", hidden: hiddenSeries.has("Forward P/E (IBES)"), ...lineStyle,
-         borderDash: [5, 3], pointRadius: flagRadius("forward_pe_ibes_interpolated", 2), pointHoverRadius: flagRadius("forward_pe_ibes_interpolated", 4)},
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: {mode: "index", intersect: false},
-      scales: {
-        y: {beginAtZero: false, position: "right", afterFit: pinWidth},
-        x: dateX("pe"),
+    data: {datasets: peDatasets},
+    options: chartOpts(
+      {beginAtZero: false, ...(isZ && {ticks: {callback: v => fmtZ(v, true)}})},
+      "pe",
+      {
+        lossBands: {bands: lossBandList, ...(isZ && {guides: Z_GUIDES, emptyText: `Need ≥${MIN_Z_POINTS} positive points for z-score`})},
+        tooltip: {callbacks: {title: dateTitle, ...(isZ && {label: c => `${c.dataset.label}: ${fmtZ(c.parsed.y)} (${fmt(c.raw?.raw)} · ${c.dataset.$zMeta})`})}},
+        lastValueTags: isZ ? {format: fmtZ} : {},
       },
-      plugins: {
-        legend: {display: false},   // replaced by the shared #series-legend
-        lossBands: {bands: lossBandList},
-        tooltip: {callbacks: {title: dateTitle}},
-        cutoffLine: {date: FIRST_LIVE_DATE},
-      },
-    },
+    ),
   });
 
   const volChart = new Chart(volCtx, {
     type: "bar",
-    data: {
-      datasets: [{
-        label: "Volume",
-        data: pts("volume"),
-        backgroundColor: "rgba(110, 120, 134, 0.5)",
-        borderWidth: 0,
-      }],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: {mode: "index", intersect: false},
-      plugins: {
-        legend: {display: false},
-        tooltip: {callbacks: {title: dateTitle, label: c => `Volume: ${fmtVolume(c.parsed.y)}`}},
-        cutoffLine: {date: FIRST_LIVE_DATE},
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          position: "right",
-          afterFit: pinWidth,
-          ticks: {callback: fmtVolumeAxis, maxTicksLimit: 3},
-        },
-        x: dateX("vol"),
-      },
-    },
+    data: {datasets: [{label: "Volume", data: pts("volume"), backgroundColor: "rgba(110, 120, 134, 0.5)", borderWidth: 0}]},
+    options: chartOpts(
+      {beginAtZero: true, ticks: {callback: fmtVolumeAxis, maxTicksLimit: 3}},
+      "vol",
+      {tooltip: {callbacks: {title: dateTitle, label: c => `Volume: ${fmtVolume(c.parsed.y)}`}}},
+    ),
   });
 
   chartInstances.set(ticker, {price: priceChart, pe: peChart, vol: volChart});
@@ -998,9 +1015,8 @@ function initPeFormulaPopover() {
 }
 
 (async () => {
-  document.querySelectorAll(".range-btn").forEach(btn => {
-    btn.addEventListener("click", () => setRange(btn.dataset.range));
-  });
+  document.querySelectorAll(".range-btn").forEach(b => b.onclick = () => setRange(b.dataset.range));
+  document.querySelectorAll("#pe-mode button").forEach(b => b.onclick = () => setPeMode(b.dataset.mode));
   // Local Y-M-D, not toISOString() (UTC) — else "today" is unavailable during
   // early local hours in positive-offset zones.
   const now = new Date();
@@ -1014,6 +1030,7 @@ function initPeFormulaPopover() {
   restorePeriod();
   renderSeriesLegend();
   renderPanelToggle();
+  setPeMode(peMode, false);
   applyPanelVisibility();
   initPanelSplitter();
   initPeFormulaPopover();

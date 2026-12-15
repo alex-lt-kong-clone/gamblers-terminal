@@ -12,7 +12,8 @@ from core.registry import discover_modules
 def test_landing_and_modules_open(make_app: Callable[..., FastAPI]) -> None:
     c = TestClient(make_app())  # auth off
     assert c.get("/").status_code == 200
-    assert c.get("/pe-monitor/").status_code == 200
+    pe = c.get("/pe-monitor/")
+    assert pe.status_code == 200 and 'id="pe-mode"' in pe.text and 'data-mode="zscore"' in pe.text
     assert c.get("/margin-debt/").status_code == 200
     assert c.get("/cot/").status_code == 200
     assert c.get("/crypto-tracker/").status_code == 200
