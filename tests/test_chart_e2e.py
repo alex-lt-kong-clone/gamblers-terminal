@@ -149,20 +149,28 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
                           off: volChip().classList.contains('off')}};
         }""")
         zmode = page.evaluate("""() => {
-          const btn = m => document.querySelector(`#pe-mode [data-mode='${m}']`), pe = () => chartInstances.get('AAA').pe;
+          const btn = m => document.querySelector(`#pe-mode [data-mode='${m}']`), inst = () => chartInstances.get('AAA');
           btn('zscore').click();
-          const ttm = pe().data.datasets[0].data, ys = ttm.map(p => p.y).filter(Number.isFinite);
+          const pe = inst().pe, px = inst().price.scales.x, ds = pe.data.datasets[0], last = ds.data.at(-1);
+          pe.draw();
+          const ys = ds.data.map(p => p.y).filter(Number.isFinite);
           const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
           const sd = Math.sqrt(ys.reduce((a, x) => a + (x - mean) ** 2, 0) / ys.length);
-          const guards = [historyRows.get('AAA').slice(0, 9), Array(12).fill({date: '2024-01-01', ttm_pe: 15})]
+          const drift = Array.from({length: 12}, (_, i) => ({date: '2024-01-01', ttm_pe: i % 2 ? 31 : 35 / (35 / 31)}));
+          const guards = [historyRows.get('AAA').slice(0, 9), drift]
             .map(rs => logZPoints(rs, 'ttm_pe').data.every(p => p.y === null));
-          const guides = () => (pe().options.plugins.lossBands.guides || []).length;
-          const res = {stored: localStorage.getItem('pe-mode'), pressed: ['raw', 'zscore'].map(m => btn(m).getAttribute('aria-pressed')),
-                       n: ys.length, mean, sd, lossNull: ttm[40].y === null, guides: guides(), guards,
-                       fmt: [fmtZ(-0.001), fmtZ(1.425), fmtZ(-1.2), fmtZ(1, true)]};
+          const guides = () => (inst().pe.options.plugins.lossBands.guides || []).length;
+          const res = {
+            stored: localStorage.getItem('pe-mode'), pressed: ['raw', 'zscore'].map(m => btn(m).getAttribute('aria-pressed')),
+            n: ys.length, mean, sd, lossNull: ds.data[40].y === null, guides: guides(), guards, tags: pe.$valueTagLabels,
+            yTicks: pe.scales.y.ticks.length > 0 && pe.scales.y.ticks.every(t => t.label.endsWith('σ')),
+            aligned: Math.round(pe.scales.x.left) === Math.round(px.left) && Math.round(pe.scales.x.right) === Math.round(px.right),
+            tip: pe.options.plugins.tooltip.callbacks.label({dataset: ds, parsed: {y: last.y}, raw: last}),
+            fmt: [fmtZ(-0.001), fmtZ(1.425), fmtZ(-1.2), fmtZ(1, true)],
+          };
           btn('raw').click();
           return {...res, offStored: localStorage.getItem('pe-mode'), offGuides: guides(),
-                  rawLast: pe().data.datasets[0].data.at(-1).y};
+                  rawLast: inst().pe.data.datasets[0].data.at(-1).y};
         }""")
         page.locator("a.pe-pop-link[data-ticker='AAA'][data-field='forward_pe']").click()
         pop = {
@@ -226,6 +234,8 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
     assert zmode == {
         "stored": "zscore", "pressed": ["false", "true"], "n": 60, "lossNull": True, "guides": 5, "guards": [True, True],
         "mean": pytest.approx(0.0, abs=1e-9), "sd": pytest.approx(1.0, abs=1e-9),
+        "tags": diag["AAA"]["series"], "yTicks": True, "aligned": True,
+        "tip": "TTM P/E: +1.36σ (48.17 · μ 40.42 · 2024-01..2024-03)",
         "fmt": ["0.00σ", "+1.43σ", "-1.20σ", "+1σ"],
         "offStored": "raw", "offGuides": 0, "rawLast": pytest.approx(144.5 / 3.0, abs=1e-6),
     }, zmode
