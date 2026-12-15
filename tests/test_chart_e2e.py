@@ -162,6 +162,7 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
           const guides = () => (inst().pe.options.plugins.lossBands.guides || []).length;
           const res = {
             stored: localStorage.getItem('pe-mode'), pressed: ['raw', 'zscore'].map(m => btn(m).getAttribute('aria-pressed')),
+            note: !document.getElementById('pe-z-note').hidden, hdr: document.getElementById('latest-AAA').textContent,
             n: ys.length, mean, sd, lossNull: ds.data[40].y === null, guides: guides(), guards, tags: pe.$valueTagLabels,
             yTicks: pe.scales.y.ticks.length > 0 && pe.scales.y.ticks.every(t => t.label.endsWith('σ')),
             aligned: Math.round(pe.scales.x.left) === Math.round(px.left) && Math.round(pe.scales.x.right) === Math.round(px.right),
@@ -169,8 +170,8 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
             fmt: [fmtZ(-0.001), fmtZ(1.425), fmtZ(-1.2), fmtZ(1, true)],
           };
           btn('raw').click();
-          return {...res, offStored: localStorage.getItem('pe-mode'), offGuides: guides(),
-                  rawLast: inst().pe.data.datasets[0].data.at(-1).y};
+          return {...res, offStored: localStorage.getItem('pe-mode'), offNote: document.getElementById('pe-z-note').hidden,
+                  offGuides: guides(), rawLast: inst().pe.data.datasets[0].data.at(-1).y};
         }""")
         page.locator("a.pe-pop-link[data-ticker='AAA'][data-field='forward_pe']").click()
         pop = {
@@ -232,12 +233,14 @@ def test_chart_aligns_and_shades_losses(live_server: str) -> None:
     # toggle chips are keyboard-accessible buttons (aria-pressed reflects shown state)
     assert toggle["a11y"] == {"role": "button", "pressed": "true", "tabindex": "0"}, toggle["a11y"]
     assert zmode == {
-        "stored": "zscore", "pressed": ["false", "true"], "n": 60, "lossNull": True, "guides": 5, "guards": [True, True],
+        "stored": "zscore", "pressed": ["false", "true"], "note": True,
+        "hdr": "Alpha Co · $144.50 · TTM 48.17 (+1.36σ) · Street 28.90 (+1.61σ) · Fwd 18.06 (+1.61σ) · Vol 1.09M · 2024-03-30",
+        "n": 60, "lossNull": True, "guides": 5, "guards": [True, True],
         "mean": pytest.approx(0.0, abs=1e-9), "sd": pytest.approx(1.0, abs=1e-9),
         "tags": diag["AAA"]["series"], "yTicks": True, "aligned": True,
         "tip": "TTM P/E: +1.36σ (48.17 · μ 40.42 · 2024-01..2024-03)",
         "fmt": ["0.00σ", "+1.43σ", "-1.20σ", "+1σ"],
-        "offStored": "raw", "offGuides": 0, "rawLast": pytest.approx(144.5 / 3.0, abs=1e-6),
+        "offStored": "raw", "offNote": True, "offGuides": 0, "rawLast": pytest.approx(144.5 / 3.0, abs=1e-6),
     }, zmode
     assert pop == {
         "visible": True,

@@ -191,6 +191,7 @@ canvas{width:100%!important;height:100%!important}
       <button type="button" class="active" data-mode="raw" aria-pressed="true">Raw</button>
       <button type="button" data-mode="zscore" aria-pressed="false" title="In-window log(P/E) z-score (σ) over the selected range (min 10 points)">Z-score</button>
     </span>
+    <span class="ts" id="pe-z-note" hidden>In-window log(P/E) σ · per-series span</span>
   </div>
   <div class="series-legend" id="series-legend"></div>
   <p id="history-placeholder" class="empty">Check one or more tickers above to view their historical chart.</p>
@@ -459,11 +460,11 @@ let peMode = localStorage.getItem("pe-mode") === "zscore" ? "zscore" : "raw";
 function setPeMode(mode, persist = true) {
   if (persist && mode === peMode) return;
   peMode = mode;
-  document.querySelectorAll("#pe-mode button").forEach(b => {
+  for (const b of document.querySelectorAll("#pe-mode button")) {
     const on = b.dataset.mode === peMode;
-    b.classList.toggle("active", on);
-    b.setAttribute("aria-pressed", on);
-  });
+    b.classList.toggle("active", on); b.setAttribute("aria-pressed", on);
+  }
+  document.getElementById("pe-z-note").hidden = peMode !== "zscore";
   if (persist) { localStorage.setItem("pe-mode", peMode); redrawCharts(); }
 }
 function logZPoints(rows, field) {
@@ -477,7 +478,9 @@ function logZPoints(rows, field) {
   const data = rows.map((r, i) => (sd > 0 && logs[i] !== null
     ? {x: Date.parse(r.date), y: (logs[i] - mean) / sd, raw: r[field]}
     : {x: Date.parse(r.date), y: null, raw: null}));
-  return {$zMeta, data};
+  const $zTag = sd > 0 ? (logs.at(-1) !== null ? ` (${fmtZ(data.at(-1).y)})` : "")
+    : (n ? (n < MIN_Z_POINTS ? ` (<${MIN_Z_POINTS} pts)` : " (flat)") : "");
+  return {$zMeta, $zTag, data};
 }
 const chartInstances = new Map();
 const historyRows = new Map();   // ticker -> fetched rows for the current range
@@ -769,11 +772,6 @@ function renderChart(ticker, xMin, xMax) {
     return;
   }
   const last = rows[rows.length - 1];
-  const streetHdr = last.street_eps != null ? ` · Street ${fmt(last.street_pe)}` : "";
-  latestEl.textContent =
-    `${last.name || ""} · ${fmtPrice(last.price, last.currency)} · ` +
-    `TTM ${fmt(last.ttm_pe)}${streetHdr} · Fwd ${fmt(last.forward_pe)} · ` +
-    `Vol ${fmtVolume(last.volume)} · ${last.date}`;
 
   priceContainer.innerHTML = `<canvas id="chart-price-${ticker}"></canvas>`;
   peContainer.innerHTML = `<canvas id="chart-${ticker}"></canvas>`;
@@ -852,17 +850,22 @@ function renderChart(ticker, xMin, xMax) {
   });
 
   const isZ = peMode === "zscore";
+  const peDatasets = PE_SERIES.map(s => ({
+    ...(isZ ? logZPoints(rows, s.field) : {data: pts(s.field)}),
+    label: s.label, borderColor: s.color, backgroundColor: s.color,
+    hidden: hiddenSeries.has(s.label), ...lineStyle,
+    ...(s.dash && {borderDash: s.dash}),
+    ...(s.flag && {pointRadius: flagRadius(s.flag, s.r), pointHoverRadius: flagRadius(s.flag, 4)}),
+  }));
+  const zTag = i => peDatasets[i].$zTag || "", zSkip = i => (!peDatasets[i].$zMeta ? zTag(i) : "");
+  latestEl.textContent = [
+    last.name, fmtPrice(last.price, last.currency), `TTM ${fmt(last.ttm_pe)}${zTag(0)}`,
+    last.street_eps != null ? `Street ${fmt(last.street_pe)}${zTag(1)}` : (zSkip(1) && `Street${zSkip(1)}`),
+    `Fwd ${fmt(last.forward_pe)}${zTag(2)}`, zSkip(3) && `IBES${zSkip(3)}`, `Vol ${fmtVolume(last.volume)}`, last.date,
+  ].filter(Boolean).join(" · ");
   const peChart = new Chart(peCtx, {
     type: "line",
-    data: {
-      datasets: PE_SERIES.map(s => ({
-        ...(isZ ? logZPoints(rows, s.field) : {data: pts(s.field)}),
-        label: s.label, borderColor: s.color, backgroundColor: s.color,
-        hidden: hiddenSeries.has(s.label), ...lineStyle,
-        ...(s.dash && {borderDash: s.dash}),
-        ...(s.flag && {pointRadius: flagRadius(s.flag, s.r), pointHoverRadius: flagRadius(s.flag, 4)}),
-      })),
-    },
+    data: {datasets: peDatasets},
     options: chartOpts(
       {beginAtZero: false, ...(isZ && {ticks: {callback: v => fmtZ(v, true)}})},
       "pe",
