@@ -171,6 +171,7 @@ def test_dashboard_and_api_data(
     assert page.status_code == 200 and _months(core.MIN_ROWS)[-1] in page.text
     assert 'id="range-start"' in page.text and 'id="range-end"' in page.text and 'id="rows-body"' in page.text
     assert 'id="spread-chart"' in page.text and 'id="scale-toggle"' in page.text and "kpi-grid" not in page.text
+    assert 'id="yoy-z-toggle"' in page.text and 'id="yoy-z-note"' in page.text
     assert "<th>Nasdaq-100</th>" in page.text and "<th>Debit/NDX YoY</th>" in page.text
     assert "ROLLOVER" not in page.text and "% Hot" not in page.text and "<th>Regime</th>" not in page.text
 
