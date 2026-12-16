@@ -5,14 +5,14 @@
 <script src="/static/chart.umd.js"></script>
 <style>
 .term { max-width: 1040px; }
-td:nth-child(n+2):nth-child(-n+12), th:nth-child(n+2):nth-child(-n+12) { text-align: right; }
+td:nth-child(n+2), th:nth-child(n+2) { text-align: right; }
 </style>
 {% endblock %}
 {% block content %}
   <div class="term-subbar">FINRA Customer Margin Balances vs. S&amp;P 500 &amp; Nasdaq-100</div>
 
   <div class="page-bar">
-    <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% if rollover_at is not none and latest %} · <b class="amber">ROLLOVER{{ '' if latest.regime == 'Rollover' else ' ARMED' }}: next print &le; ${{ "{:,.1f}".format(rollover_at / 1000) }}bn ({{ "{:+.1%}".format(rollover_at / latest.debit - 1).replace("-", "−") }})</b>{% endif %}{% else %}No data yet. Click Refresh.{% endif %}</p>
+    <p class="ts">{% if computed_at %}Updated: <span id="ts" data-ts="{{ computed_at }}">{{ computed_at }}</span>{% if as_of %} · FINRA as of {{ as_of }}{% endif %}{% else %}No data yet. Click Refresh.{% endif %}</p>
     <div class="page-actions"><button id="refresh-btn">Refresh</button></div>
   </div>
   {% if stale or last_error %}
@@ -45,7 +45,7 @@ td:nth-child(n+2):nth-child(-n+12), th:nth-child(n+2):nth-child(-n+12) { text-al
 
   <table>
   <thead>
-    <tr><th>Month</th><th>Debit ($bn)</th><th>Debit YoY</th><th>S&amp;P 500</th><th>S&amp;P YoY</th><th>Nasdaq-100</th><th>NDX YoY</th><th>Debit/SPX YoY</th><th>Debit/NDX YoY</th><th>Net Credit ($bn)</th><th>Debit/SPX</th><th>Baa–10Y</th><th>Regime</th></tr>
+    <tr><th>Month</th><th>Debit ($bn)</th><th>Debit YoY</th><th>S&amp;P 500</th><th>S&amp;P YoY</th><th>Nasdaq-100</th><th>NDX YoY</th><th>Debit/SPX YoY</th><th>Debit/NDX YoY</th><th>Net Credit ($bn)</th><th>Debit/SPX</th><th>Baa–10Y</th></tr>
   </thead>
   <tbody id="rows-body"></tbody>
   </table>
@@ -60,7 +60,6 @@ td:nth-child(n+2):nth-child(-n+12), th:nth-child(n+2):nth-child(-n+12) { text-al
 <script src="/static/terminal.js"></script>
 <script>
 const ROWS = {{ rows|tojson }};
-const HOT = {{ hot_yoy * 100 }};
 GT.initPage("{{ api_base }}");
 if (ROWS.length) {
   const tbody = document.getElementById('rows-body');
@@ -89,7 +88,6 @@ if (ROWS.length) {
   yoyChart = cg.add('yoy-chart', [
     cg.line('Debit YoY (%)', '#f59e0b'), cg.line('S&P 500 YoY (%)', '#38bdf8'), cg.line('Nasdaq-100 YoY (%)', '#f472b6'),
     cg.line('Debit/SPX YoY (%)', '#2ecc71'), cg.line('Debit/NDX YoY (%)', '#2dd4bf'),
-    cg.line(`+${HOT}% Hot`, 'rgba(239,68,68,0.6)', { borderDash: [5, 5], borderWidth: 1 }),
   ], singleScales);
   const spreadChart = cg.add('spread-chart', [cg.line('Baa–10Y Spread (%)', '#c084fc')], singleScales);
   function syncDebtScales(series, isLog) {
@@ -116,7 +114,7 @@ if (ROWS.length) {
         const debtSeries = [sub.map(r => r.debit / 1000), sub.map(r => r.spx), sub.map(r => r.ndx)];
         syncDebtScales(debtSeries, isLog);
         cg.setData(debtChart, labels, debtSeries);
-        cg.setData(yoyChart, labels, [...['debit_yoy', 'spx_yoy', 'ndx_yoy', 'debit_per_spx_yoy', 'debit_per_ndx_yoy'].map(k => sub.map(r => r[k] === null ? null : r[k] * 100)), sub.map(() => HOT)]);
+        cg.setData(yoyChart, labels, ['debit_yoy', 'spx_yoy', 'ndx_yoy', 'debit_per_spx_yoy', 'debit_per_ndx_yoy'].map(k => sub.map(r => r[k] === null ? null : r[k] * 100)));
         cg.setData(spreadChart, labels, [sub.map(r => r.baa_spread)]);
       }
       tbody.replaceChildren(...sub.slice().reverse().map(r => {
@@ -125,7 +123,7 @@ if (ROWS.length) {
           r.month, `$${fmtNum(r.debit / 1000)}`, fmtPct(r.debit_yoy), na(r.spx, fmtNum), fmtPct(r.spx_yoy),
           na(r.ndx, fmtNum), fmtPct(r.ndx_yoy), fmtPct(r.debit_per_spx_yoy), fmtPct(r.debit_per_ndx_yoy),
           `$${r.net_credit >= 0 ? '+' : '-'}${fmtNum(Math.abs(r.net_credit) / 1000)}`,
-          na(r.debit_per_spx, x => x.toFixed(1)), na(r.baa_spread, x => `${x.toFixed(2)}%`), r.regime || 'n/a',
+          na(r.debit_per_spx, x => x.toFixed(1)), na(r.baa_spread, x => `${x.toFixed(2)}%`),
         ];
         cells.forEach((t, i) => { const td = mk('td', i ? t : ''); if (!i) td.appendChild(mk('code', t)); tr.appendChild(td); });
         return tr;
